@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="إقفال الكاشير">
+<title>الإقفال اليومي للكاشير</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--line:#dfe5e2;--text:#16211e;--muted:#66756f;
+  --accent:#0f6b5c;--accent-soft:#e3f1ee;--bad:#c0392b;--good:#1e8e5a;--radius:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif;
+  line-height:1.6;font-size:15px}
+.wrap{max-width:560px;margin:0 auto;padding:12px 12px 150px}
+header.top{background:var(--accent);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5}
+header.top h1{font-size:17px;margin:0;flex:1}
+header.top button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:10px;
+  padding:8px 12px;font:inherit;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:12px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:block;font-size:12.5px;color:var(--muted)}
+label.f input,label.f textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-size:16px;
+  color:var(--text);background:#fafbfb;border:1px solid var(--line);border-radius:10px;outline:0}
+label.f input:focus,label.f textarea:focus{border-color:var(--accent);background:#fff}
+input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.full{grid-column:1/-1}
+.line{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px dashed var(--line);font-size:14px}
+.line b{direction:ltr;font-variant-numeric:tabular-nums}
+.line.big{font-size:16px;font-weight:700;border-top:1px solid var(--line)}
+.bad{color:var(--bad)}.good{color:var(--good)}
+.exp{display:grid;grid-template-columns:1fr 110px 38px;gap:8px;margin-bottom:8px}
+.exp input{padding:10px 12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fafbfb;min-width:0}
+.exp button,.btn-soft{border:0;border-radius:10px;font:inherit}
+.exp button{background:#fbe9e7;color:var(--bad);font-size:18px}
+.btn-soft{background:var(--accent-soft);color:var(--accent);padding:9px 14px;font-size:14px}
+.den{display:grid;grid-template-columns:70px 1fr 100px;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
+.den input{padding:8px 10px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fafbfb;min-width:0}
+.den span:last-child{direction:ltr;text-align:left;color:var(--muted);font-variant-numeric:tabular-nums}
+.switch{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px}
+.switch input{width:20px;height:20px;accent-color:var(--accent)}
+.bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:6;
+  padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+.bar-in{max-width:560px;margin:0 auto}
+.bar .sum{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px}
+.bar .btns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+.bar button{border:0;border-radius:12px;padding:13px 6px;font:inherit;font-size:15px;font-weight:600}
+.b1{background:var(--accent-soft);color:var(--accent)}
+.b2{background:var(--accent);color:#fff}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,92vw);max-height:80vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dlg-h h3{margin:0;font-size:16px}
+.dlg-h button{border:0;background:none;font-size:22px;color:var(--muted)}
+.dlg-b{padding:8px 16px 16px;overflow:auto;max-height:64vh}
+.hist{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist div{flex:1;font-size:14px}
+.hist small{color:var(--muted);display:block}
+.hist button{border:0;border-radius:9px;padding:8px 11px;font:inherit;font-size:13px}
+.toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#16211e;color:#fff;
+  padding:9px 16px;border-radius:20px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+#printArea{display:none}
+@page{size:A4;margin:0}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  html,body{background:#fff}
+  #printArea{display:block}
+  #printArea img{display:block;width:210mm;height:296mm;break-after:page}
+  #printArea img:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>الإقفال اليومي للكاشير</h1>
+  <button id="btnHist">السجل</button>
+  <button id="btnNew">جديد</button>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <h2>بيانات الوردية</h2>
+    <div class="grid">
+      <label class="f full">اسم المتجر<input data-k="store" placeholder="مثال: أسواق النخبة"></label>
+      <label class="f">الفرع<input data-k="branch"></label>
+      <label class="f">رقم الصندوق<input data-k="register"></label>
+      <label class="f">التاريخ<input type="date" data-k="date"></label>
+      <label class="f">الوردية<input data-k="shift" placeholder="صباحية / مسائية"></label>
+      <label class="f">اسم الكاشير<input data-k="cashier"></label>
+      <label class="f">العملة<input data-k="cur"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>مبيعات النظام</h2>
+    <div class="grid">
+      <label class="f">نقدي<input class="num" inputmode="decimal" data-k="sales.cash" placeholder="0.00"></label>
+      <label class="f">شبكة (مدى)<input class="num" inputmode="decimal" data-k="sales.mada" placeholder="0.00"></label>
+      <label class="f">بطاقات ائتمانية<input class="num" inputmode="decimal" data-k="sales.card" placeholder="0.00"></label>
+      <label class="f">تحويل بنكي<input class="num" inputmode="decimal" data-k="sales.transfer" placeholder="0.00"></label>
+      <label class="f">آجل<input class="num" inputmode="decimal" data-k="sales.credit" placeholder="0.00"></label>
+      <label class="f">مرتجعات نقدية<input class="num" inputmode="decimal" data-k="returnsCash" placeholder="0.00"></label>
+    </div>
+    <div class="line big" style="margin-top:10px"><span>إجمالي المبيعات</span><b id="oTotal">0.00</b></div>
+  </section>
+
+  <section class="card">
+    <h2>المصروفات من الصندوق</h2>
+    <div id="expList"></div>
+    <button class="btn-soft" id="btnExp">+ إضافة مصروف</button>
+    <div class="line" style="margin-top:10px"><span>إجمالي المصروفات</span><b id="oExp">0.00</b></div>
+  </section>
+
+  <section class="card">
+    <h2>النقدية</h2>
+    <div class="grid">
+      <label class="f full">رصيد أول الوردية (العهدة)<input class="num" inputmode="decimal" data-k="opening" placeholder="0.00"></label>
+    </div>
+    <div class="line" style="margin-top:10px"><span>النقد المتوقع في الصندوق</span><b id="oExpected">0.00</b></div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="useDen"> عدّ النقد بالفئات</label>
+    <div id="denBox" hidden></div>
+    <div class="grid" id="actualBox">
+      <label class="f full">النقد الفعلي بعد العدّ<input class="num" inputmode="decimal" data-k="actualCash" placeholder="0.00"></label>
+    </div>
+    <div class="line"><span>النقد الفعلي</span><b id="oActual">0.00</b></div>
+    <div class="line big"><span id="lDiff">الفرق</span><b id="oDiff">0.00</b></div>
+  </section>
+
+  <section class="card">
+    <h2>مطابقة الشبكة</h2>
+    <div class="line" style="border-top:0"><span>الشبكة والبطاقات حسب النظام</span><b id="oNetSys">0.00</b></div>
+    <div class="grid">
+      <label class="f full">مجموع موازنة جهاز الشبكة<input class="num" inputmode="decimal" data-k="posActual" placeholder="0.00"></label>
+    </div>
+    <div class="line big" style="margin-top:10px"><span id="lNet">فرق الشبكة</span><b id="oNetDiff">—</b></div>
+  </section>
+
+  <section class="card">
+    <h2>التوريد</h2>
+    <div class="grid">
+      <label class="f full">المبلغ المورَّد للخزينة / البنك<input class="num" inputmode="decimal" data-k="deposit" placeholder="0.00"></label>
+    </div>
+    <div class="line" style="margin-top:10px"><span>المتبقي في الصندوق</span><b id="oRemain">0.00</b></div>
+  </section>
+
+  <section class="card">
+    <h2>ملاحظات</h2>
+    <label class="f"><textarea data-k="notes" rows="3"></textarea></label>
+  </section>
+</div>
+
+<div class="bar"><div class="bar-in">
+  <div class="sum"><span id="bLabel">الفرق</span><span id="bDiff" style="direction:ltr">0.00</span></div>
+  <div class="btns">
+    <button class="b1" id="btnSave">حفظ</button>
+    <button class="b1" id="btnPrint">طباعة</button>
+    <button class="b2" id="btnShare">مشاركة PDF</button>
+  </div>
+</div></div>
+
+<dialog id="dlgHist">
+  <div class="dlg-h"><h3>سجل الإقفالات</h3><button id="dlgClose" aria-label="إغلاق">×</button></div>
+  <div class="dlg-b" id="histList"></div>
+</dialog>
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+'use strict';
+const DENOMS = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25];
+const K_DRAFT = 'closing.draft', K_HIST = 'closing.history', K_PREF = 'closing.prefs';
+const $ = s => document.querySelector(s);
+
+/* ---------- الحالة ---------- */
+function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function load(k, def) { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } }
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+function blank() {
+  const p = load(K_PREF, {});
+  return { id: Date.now().toString(36), store: p.store || '', branch: p.branch || '', register: p.register || '',
+    cashier: p.cashier || '', cur: p.cur || 'ر.س', date: today(), shift: '',
+    sales: { cash: '', mada: '', card: '', transfer: '', credit: '' }, returnsCash: '', opening: '',
+    expenses: [], useDen: false, den: {}, actualCash: '', posActual: '', deposit: '', notes: '' };
+}
+let S = Object.assign(blank(), load(K_DRAFT, {}));
+
+/* الأرقام: نقبل الأرقام العربية والفاصلة العشرية بأشكالها */
+function num(v) {
+  if (v == null) return 0;
+  const s = String(v).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0)
+    .replace(/٬/g, '').replace(/[٫,]/g, '.').replace(/[^\d.\-]/g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+const r2 = n => Math.round(n * 100) / 100;
+const fmt = n => r2(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function calc() {
+  const s = S.sales;
+  const total = num(s.cash) + num(s.mada) + num(s.card) + num(s.transfer) + num(s.credit);
+  const exp = S.expenses.reduce((a, e) => a + num(e.a), 0);
+  const expected = num(S.opening) + num(s.cash) - num(S.returnsCash) - exp;
+  const actual = S.useDen ? DENOMS.reduce((a, d) => a + d * num(S.den[d]), 0) : num(S.actualCash);
+  const netSys = num(s.mada) + num(s.card);
+  const hasNet = String(S.posActual).trim() !== '';
+  return { total: r2(total), exp: r2(exp), expected: r2(expected), actual: r2(actual), diff: r2(actual - expected),
+    netSys: r2(netSys), hasNet, netDiff: r2(num(S.posActual) - netSys), remain: r2(actual - num(S.deposit)) };
+}
+function diffWord(d) { return d === 0 ? 'مطابق' : d < 0 ? 'عجز' : 'زيادة'; }
+function diffCls(d) { return d === 0 ? 'good' : d < 0 ? 'bad' : ''; }
+
+/* ---------- الواجهة ---------- */
+function getPath(k) { return k.split('.').reduce((o, p) => o[p], S); }
+function setPath(k, v) { const ps = k.split('.'); const last = ps.pop(); ps.reduce((o, p) => o[p], S)[last] = v; }
+
+function fillInputs() {
+  document.querySelectorAll('[data-k]').forEach(el => { el.value = getPath(el.dataset.k) ?? ''; });
+  $('#useDen').checked = !!S.useDen;
+  renderExp(); renderDen(); refresh();
+}
+function renderExp() {
+  const box = $('#expList'); box.innerHTML = '';
+  S.expenses.forEach((e, i) => {
+    const row = document.createElement('div'); row.className = 'exp';
+    const d = document.createElement('input'); d.placeholder = 'البيان'; d.value = e.d;
+    const a = document.createElement('input'); a.className = 'num'; a.inputMode = 'decimal'; a.placeholder = '0.00'; a.value = e.a;
+    const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', 'حذف');
+    d.oninput = () => { e.d = d.value; refresh(); };
+    a.oninput = () => { e.a = a.value; refresh(); };
+    x.onclick = () => { S.expenses.splice(i, 1); renderExp(); refresh(); };
+    row.append(d, a, x); box.append(row);
+  });
+}
+function renderDen() {
+  const box = $('#denBox'); box.innerHTML = '';
+  box.hidden = !S.useDen; $('#actualBox').hidden = !!S.useDen;
+  if (!S.useDen) return;
+  DENOMS.forEach(d => {
+    const row = document.createElement('div'); row.className = 'den';
+    const l = document.createElement('span'); l.textContent = 'فئة ' + d;
+    const i = document.createElement('input'); i.className = 'num'; i.inputMode = 'numeric'; i.placeholder = 'العدد'; i.value = S.den[d] ?? '';
+    const t = document.createElement('span');
+    const upd = () => { t.textContent = fmt(d * num(S.den[d])); };
+    i.oninput = () => { S.den[d] = i.value; upd(); refresh(); };
+    upd(); row.append(l, i, t); box.append(row);
+  });
+}
+function refresh() {
+  const c = calc();
+  $('#oTotal').textContent = fmt(c.total);
+  $('#oExp').textContent = fmt(c.exp);
+  $('#oExpected').textContent = fmt(c.expected);
+  $('#oActual').textContent = fmt(c.actual);
+  $('#oNetSys').textContent = fmt(c.netSys);
+  $('#oRemain').textContent = fmt(c.remain);
+  const w = 'الفرق — ' + diffWord(c.diff);
+  $('#lDiff').textContent = w; $('#bLabel').textContent = w;
+  for (const el of [$('#oDiff'), $('#bDiff')]) { el.textContent = fmt(c.diff); el.className = diffCls(c.diff); }
+  $('#lNet').textContent = c.hasNet ? 'فرق الشبكة — ' + diffWord(c.netDiff) : 'فرق الشبكة';
+  $('#oNetDiff').textContent = c.hasNet ? fmt(c.netDiff) : '—';
+  $('#oNetDiff').className = c.hasNet ? diffCls(c.netDiff) : '';
+  store(K_DRAFT, S);
+  store(K_PREF, { store: S.store, branch: S.branch, register: S.register, cashier: S.cashier, cur: S.cur });
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+
+document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => { setPath(el.dataset.k, el.value); refresh(); }));
+$('#useDen').onchange = e => { S.useDen = e.target.checked; renderDen(); refresh(); };
+$('#btnExp').onclick = () => { S.expenses.push({ d: '', a: '' }); renderExp(); refresh(); const r = $('#expList').lastChild; r && r.firstChild.focus(); };
+$('#btnNew').onclick = () => {
+  if (!confirm('بدء إقفال جديد؟ ستُمسح القيم الحالية غير المحفوظة في السجل.')) return;
+  S = blank(); fillInputs(); scrollTo(0, 0);
+};
+
+/* ---------- السجل ---------- */
+function saveHist() {
+  const h = load(K_HIST, []).filter(x => x.id !== S.id);
+  h.unshift(JSON.parse(JSON.stringify(S)));
+  store(K_HIST, h.slice(0, 200));
+}
+$('#btnSave').onclick = () => { saveHist(); toast('حُفظ في السجل'); };
+$('#btnHist').onclick = () => { renderHist(); $('#dlgHist').showModal(); };
+$('#dlgClose').onclick = () => $('#dlgHist').close();
+function renderHist() {
+  const box = $('#histList'); box.innerHTML = '';
+  const h = load(K_HIST, []);
+  if (!h.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px 0">لا توجد إقفالات محفوظة بعد.</p>'; return; }
+  h.forEach(x => {
+    const cur = S; S = x; const c = calc(); S = cur;
+    const row = document.createElement('div'); row.className = 'hist';
+    const info = document.createElement('div');
+    info.textContent = (x.date || '') + (x.shift ? ' · ' + x.shift : '');
+    const sm = document.createElement('small');
+    sm.textContent = (x.cashier || 'بدون اسم') + ' · المبيعات ' + fmt(c.total) + ' · ' + diffWord(c.diff) + (c.diff ? ' ' + fmt(Math.abs(c.diff)) : '');
+    info.append(sm);
+    const open = document.createElement('button'); open.textContent = 'فتح'; open.className = 'btn-soft';
+    const del = document.createElement('button'); del.textContent = 'حذف'; del.style.cssText = 'background:#fbe9e7;color:var(--bad)';
+    open.onclick = () => { S = Object.assign(blank(), JSON.parse(JSON.stringify(x))); fillInputs(); $('#dlgHist').close(); scrollTo(0, 0); };
+    del.onclick = () => { if (confirm('حذف هذا الإقفال من السجل؟')) { store(K_HIST, load(K_HIST, []).filter(y => y.id !== x.id)); renderHist(); } };
+    row.append(info, open, del); box.append(row);
+  });
+}
+
+/* ---------- رسم التقرير على صفحات A4 ---------- */
+const PW = 1654, PH = 2339, M = 100;   // A4 بدقة 200 نقطة/بوصة
+const FONT = '"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,system-ui,"Segoe UI",Tahoma,Arial,sans-serif';
+
+function renderPages() {
+  const c = calc(), pages = [];
+  let cv, g, y;
+  const newPage = () => {
+    cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
+    g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+    g.textBaseline = 'middle'; pages.push(cv); y = M;
+  };
+  const need = h => { if (y + h > PH - M) newPage(); };
+  const rtl = (t, x, yy, font, color, align) => {
+    g.font = font; g.fillStyle = color || '#16211e'; g.direction = 'rtl'; g.textAlign = align || 'right'; g.fillText(t, x, yy);
+  };
+  const ltr = (t, x, yy, font, color) => {
+    g.font = font; g.fillStyle = color || '#16211e'; g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(t, x, yy);
+  };
+  const section = t => {
+    need(160); y += 16;
+    g.fillStyle = '#0f6b5c'; g.fillRect(M, y, PW - 2 * M, 52);
+    rtl(t, PW - M - 24, y + 27, '700 28px ' + FONT, '#fff'); y += 52;
+  };
+  const row = (label, val, o = {}) => {
+    const h = o.big ? 56 : 48; need(h);
+    if (o.big) { g.fillStyle = '#eef5f3'; g.fillRect(M, y, PW - 2 * M, h); }
+    const w = o.big ? '700 ' : '400 ', sz = o.big ? '29px ' : '26px ';
+    rtl(label, PW - M - 24, y + h / 2, w + sz + FONT, o.color);
+    ltr(val, M + 24, y + h / 2, (o.big ? '700 ' : '600 ') + sz + FONT, o.color);
+    g.strokeStyle = '#cfd8d4'; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y + h); g.lineTo(PW - M, y + h); g.stroke();
+    y += h;
+  };
+  const colorOf = d => d === 0 ? '#1e8e5a' : d < 0 ? '#c0392b' : '#16211e';
+
+  newPage();
+  /* الترويسة */
+  rtl(S.store || 'تقرير الإقفال اليومي', PW / 2, y + 30, '700 52px ' + FONT, '#0f6b5c', 'center'); y += 84;
+  rtl('تقرير الإقفال اليومي للكاشير', PW / 2, y + 14, '400 32px ' + FONT, '#66756f', 'center'); y += 60;
+  g.strokeStyle = '#0f6b5c'; g.lineWidth = 4; g.beginPath(); g.moveTo(M, y); g.lineTo(PW - M, y); g.stroke(); y += 22;
+  const meta = [['التاريخ', S.date], ['الوردية', S.shift], ['الكاشير', S.cashier], ['رقم الصندوق', S.register], ['الفرع', S.branch], ['العملة', S.cur]];
+  const half = (PW - 2 * M) / 2;
+  meta.forEach((m, i) => {
+    const right = PW - M - 24 - (i % 2) * half, yy = y + 30 + Math.floor(i / 2) * 58;
+    rtl(m[0] + ':', right, yy, '400 28px ' + FONT, '#66756f');
+    const lw = g.measureText(m[0] + ':').width;
+    const v = m[1] || '—';
+    if (/^[\d\-\s.:/]+$/.test(v)) { g.font = '600 30px ' + FONT; const vw = g.measureText(v).width; ltr(v, right - lw - 16 - vw, yy, '600 30px ' + FONT); }
+    else rtl(v, right - lw - 16, yy, '600 30px ' + FONT);
+  });
+  y += 58 * 3 + 6;
+
+  section('مبيعات النظام');
+  row('نقدي', fmt(num(S.sales.cash)));
+  row('شبكة (مدى)', fmt(num(S.sales.mada)));
+  row('بطاقات ائتمانية', fmt(num(S.sales.card)));
+  row('تحويل بنكي', fmt(num(S.sales.transfer)));
+  row('آجل', fmt(num(S.sales.credit)));
+  row('إجمالي المبيعات', fmt(c.total), { big: true });
+
+  const exps = S.expenses.filter(e => e.d.trim() || num(e.a));
+  if (exps.length) {
+    section('المصروفات من الصندوق');
+    exps.forEach(e => row(e.d.trim() || 'مصروف', fmt(num(e.a))));
+    row('إجمالي المصروفات', fmt(c.exp), { big: true });
+  }
+
+  section('النقدية');
+  row('رصيد أول الوردية (العهدة)', fmt(num(S.opening)));
+  row('+ المبيعات النقدية', fmt(num(S.sales.cash)));
+  row('− المرتجعات النقدية', fmt(num(S.returnsCash)));
+  row('− المصروفات', fmt(c.exp));
+  row('النقد المتوقع في الصندوق', fmt(c.expected), { big: true });
+  row('النقد الفعلي بعد العدّ', fmt(c.actual), { big: true });
+  row('الفرق — ' + diffWord(c.diff), fmt(c.diff), { big: true, color: colorOf(c.diff) });
+
+  if (S.useDen) {
+    const used = DENOMS.filter(d => num(S.den[d]));
+    if (used.length) {
+      section('تفصيل عدّ النقد بالفئات');
+      /* عمودان لتبقى الصفحة واحدة */
+      const colW = (PW - 2 * M) / 2;
+      for (let i = 0; i < used.length; i += 2) {
+        need(48);
+        [used[i], used[i + 1]].forEach((d, j) => {
+          if (d == null) return;
+          const xr = PW - M - 24 - j * colW;
+          rtl('فئة ' + d + '  ×  ' + num(S.den[d]), xr, y + 24, '400 26px ' + FONT);
+          ltr(fmt(d * num(S.den[d])), xr - colW + 64, y + 24, '600 26px ' + FONT);
+        });
+        g.strokeStyle = '#cfd8d4'; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y + 48); g.lineTo(PW - M, y + 48); g.stroke();
+        y += 48;
+      }
+    }
+  }
+
+  section('مطابقة الشبكة');
+  row('الشبكة والبطاقات حسب النظام', fmt(c.netSys));
+  row('مجموع موازنة جهاز الشبكة', c.hasNet ? fmt(num(S.posActual)) : '—');
+  if (c.hasNet) row('فرق الشبكة — ' + diffWord(c.netDiff), fmt(c.netDiff), { big: true, color: colorOf(c.netDiff) });
+
+  section('التوريد');
+  row('المبلغ المورَّد للخزينة / البنك', fmt(num(S.deposit)));
+  row('المتبقي في الصندوق', fmt(c.remain), { big: true });
+
+  if (S.notes.trim()) {
+    section('ملاحظات');
+    g.font = '400 26px ' + FONT; g.direction = 'rtl';
+    const maxW = PW - 2 * M - 48;
+    S.notes.split('\n').forEach(par => {
+      let lineTxt = '';
+      const flush = () => { need(46); rtl(lineTxt, PW - M - 24, y + 26, '400 26px ' + FONT); y += 46; lineTxt = ''; };
+      par.split(/\s+/).forEach(wd => {
+        g.font = '400 26px ' + FONT;
+        if (lineTxt && g.measureText(lineTxt + ' ' + wd).width > maxW) flush();
+        lineTxt = lineTxt ? lineTxt + ' ' + wd : wd;
+      });
+      flush();
+    });
+  }
+
+  /* التوقيعات */
+  need(130); y += 76;
+  [['توقيع الكاشير', PW - M - half / 2], ['توقيع المشرف', M + half / 2]].forEach(([t, x]) => {
+    g.strokeStyle = '#66756f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 220, y); g.lineTo(x + 220, y); g.stroke();
+    rtl(t, x, y + 36, '400 28px ' + FONT, '#66756f', 'center');
+  });
+
+  /* تذييل وترقيم */
+  const stamp = new Date().toLocaleString('en-GB', { hour12: false }).replace(',', '');
+  pages.forEach((p, i) => {
+    const gg = p.getContext('2d'); gg.textBaseline = 'middle'; gg.fillStyle = '#9aa7a2'; gg.font = '400 22px ' + FONT;
+    gg.direction = 'ltr'; gg.textAlign = 'left'; gg.fillText(stamp, M, PH - 60);
+    gg.textAlign = 'right'; gg.fillText((i + 1) + ' / ' + pages.length, PW - M, PH - 60);
+  });
+  return pages;
+}
+
+/* ---------- PDF: كل صفحة صورة JPEG داخل ملف PDF نبنيه يدوياً ---------- */
+function jpegBytes(cv) {
+  const b = atob(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+  const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return u;
+}
+function buildPdf(pages) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
+  const obj = (n, body) => { offs[n] = len; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const n = pages.length;
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push('<< /Type /Pages /Count ' + n + ' /Kids [' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>'));
+  pages.forEach((cv, i) => {
+    const p = 3 + i * 3, jpg = jpegBytes(cv);
+    const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(p, () => push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>'));
+    obj(p + 1, () => push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'));
+    obj(p + 2, () => {
+      push('<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+      push(jpg); push('\nendstream');
+    });
+  });
+  const total = 3 + n * 3, xref = len;
+  push('xref\n0 ' + total + '\n0000000000 65535 f \n');
+  for (let i = 1; i < total; i++) push(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function fileName() { return 'إقفال-الكاشير-' + (S.date || today()) + (S.shift.trim() ? '-' + S.shift.trim().replace(/\s+/g, '-') : '') + '.pdf'; }
+
+$('#btnShare').onclick = async () => {
+  saveHist();
+  const blob = buildPdf(renderPages());
+  const file = new File([blob], fileName(), { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'الإقفال اليومي ' + S.date }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  toast('نُزِّل ملف PDF');
+};
+
+$('#btnPrint').onclick = async () => {
+  saveHist();
+  const area = $('#printArea'); area.innerHTML = '';
+  const imgs = renderPages().map(cv => { const im = new Image(); im.src = cv.toDataURL('image/jpeg', 0.92); area.append(im); return im; });
+  await Promise.all(imgs.map(im => im.decode().catch(() => {})));
+  window.print();
+};
+
+fillInputs();
+</script>
+</body>
+</html>
