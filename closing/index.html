@@ -173,7 +173,7 @@ input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
       <label class="b2">📷 تصوير<input type="file" accept="image/*" capture="environment" id="phCam"></label>
       <label class="b1">من المعرض<input type="file" accept="image/*" multiple id="phGal"></label>
     </div>
-    <p class="hint">تظهر الصور في ملف PDF وفي الطباعة تحت الإقفال مباشرةً.</p>
+    <p class="hint">كل صورة تأتي في صفحة كاملة بعد الإقفال في ملف PDF وفي الطباعة.</p>
   </section>
 </div>
 
@@ -266,7 +266,7 @@ async function addFiles(files) {
     const url = URL.createObjectURL(f);
     const it = await mkPhoto(url);
     if (it) {
-      const k = Math.min(1, 1600 / Math.max(it.img.naturalWidth, it.img.naturalHeight));
+      const k = Math.min(1, 2000 / Math.max(it.img.naturalWidth, it.img.naturalHeight));
       const cv = document.createElement('canvas');
       cv.width = Math.round(it.img.naturalWidth * k); cv.height = Math.round(it.img.naturalHeight * k);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
@@ -542,18 +542,12 @@ function renderPages() {
     rtl(t, x, y + 36, '400 28px ' + FONT, '#66756f', 'center');
   });
 
-  /* الصور المرفقة: تحت الإقفال في الصفحة نفسها إن بقي متّسع معقول، وإلا في صفحة تالية */
-  y += 70;
-  P.forEach((ph, i) => {
-    const iw = ph.img.naturalWidth, ih = ph.img.naturalHeight, maxW = PW - 2 * M, head = i === 0 ? 84 : 20;
-    const fullH = Math.min(ih * (maxW / iw), PH - 2 * M - head);
-    if (PH - M - y - head < Math.min(fullH, 650)) newPage();
-    if (i === 0) section('الصور المرفقة');
-    y += 16;
-    const k = Math.min(maxW / iw, (PH - M - y) / ih), w = iw * k, h = ih * k, x = (PW - w) / 2;
-    g.drawImage(ph.img, x, y, w, h);
-    g.strokeStyle = '#cfd8d4'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
-    y += h + 4;
+  /* الصور المرفقة: كل صورة في صفحة كاملة لوحدها بعد الإقفال، كأنها ممسوحة ضوئياً */
+  P.forEach(ph => {
+    newPage();
+    const iw = ph.img.naturalWidth, ih = ph.img.naturalHeight, pad = 50, bottom = 100;
+    const k = Math.min((PW - 2 * pad) / iw, (PH - pad - bottom) / ih), w = iw * k, h = ih * k;
+    g.drawImage(ph.img, (PW - w) / 2, pad + (PH - pad - bottom - h) / 2, w, h);
   });
 
   /* تذييل وترقيم */
