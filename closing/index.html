@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6b5c">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="إقفال الكاشير">
-<title>الإقفال اليومي للكاشير</title>
+<meta name="apple-mobile-web-app-title" content="إقفال حمد جبر">
+<meta name="application-name" content="إقفال حمد جبر">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>إقفال حمد جبر</title>
 <style>
 :root{--bg:#f3f5f4;--card:#fff;--line:#dfe5e2;--text:#16211e;--muted:#66756f;
   --accent:#0f6b5c;--accent-soft:#e3f1ee;--bad:#c0392b;--good:#1e8e5a;--radius:14px}
@@ -89,7 +93,7 @@ input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header class="top">
-  <h1>الإقفال اليومي للكاشير</h1>
+  <h1>الإقفال اليومي للمسؤول</h1>
   <button id="btnHist">السجل</button>
   <button id="btnNew">جديد</button>
 </header>
@@ -104,7 +108,7 @@ input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
       <label class="f">رقم الصندوق<input data-k="register"></label>
       <label class="f">التاريخ<input type="date" data-k="date"></label>
       <label class="f">الوردية<input data-k="shift" placeholder="صباحية / مسائية"></label>
-      <label class="f">اسم الكاشير<input data-k="cashier"></label>
+      <label class="f">اسم المسؤول<input data-k="cashier"></label>
       <label class="f">العملة<input data-k="cur"></label>
     </div>
   </section>
@@ -452,9 +456,9 @@ function renderPages() {
   newPage();
   /* الترويسة */
   rtl(S.store || 'تقرير الإقفال اليومي', PW / 2, y + 30, '700 52px ' + FONT, '#0f6b5c', 'center'); y += 84;
-  rtl('تقرير الإقفال اليومي للكاشير', PW / 2, y + 14, '400 32px ' + FONT, '#66756f', 'center'); y += 60;
+  rtl('تقرير الإقفال اليومي للمسؤول', PW / 2, y + 14, '400 32px ' + FONT, '#66756f', 'center'); y += 60;
   g.strokeStyle = '#0f6b5c'; g.lineWidth = 4; g.beginPath(); g.moveTo(M, y); g.lineTo(PW - M, y); g.stroke(); y += 22;
-  const meta = [['التاريخ', S.date], ['الوردية', S.shift], ['الكاشير', S.cashier], ['رقم الصندوق', S.register], ['الفرع', S.branch], ['العملة', S.cur]];
+  const meta = [['التاريخ', S.date], ['الوردية', S.shift], ['المسؤول', S.cashier], ['رقم الصندوق', S.register], ['الفرع', S.branch], ['العملة', S.cur]];
   const half = (PW - 2 * M) / 2;
   meta.forEach((m, i) => {
     const right = PW - M - 24 - (i % 2) * half, yy = y + 30 + Math.floor(i / 2) * 58;
@@ -537,7 +541,7 @@ function renderPages() {
 
   /* التوقيعات */
   need(130); y += 76;
-  [['توقيع الكاشير', PW - M - half / 2], ['توقيع المشرف', M + half / 2]].forEach(([t, x]) => {
+  [['توقيع المسؤول', PW - M - half / 2], ['توقيع المشرف', M + half / 2]].forEach(([t, x]) => {
     g.strokeStyle = '#66756f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 220, y); g.lineTo(x + 220, y); g.stroke();
     rtl(t, x, y + 36, '400 28px ' + FONT, '#66756f', 'center');
   });
@@ -593,7 +597,7 @@ function buildPdf(pages) {
   push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
   return new Blob(parts, { type: 'application/pdf' });
 }
-function fileName() { return 'إقفال-الكاشير-' + (S.date || today()) + (S.shift.trim() ? '-' + S.shift.trim().replace(/\s+/g, '-') : '') + '.pdf'; }
+function fileName() { return 'إقفال-المسؤول-' + (S.date || today()) + (S.shift.trim() ? '-' + S.shift.trim().replace(/\s+/g, '-') : '') + '.pdf'; }
 
 $('#btnShare').onclick = async () => {
   saveHist();
