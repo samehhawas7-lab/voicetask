@@ -52,8 +52,9 @@ input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 .bar button{border:0;border-radius:12px;padding:13px 6px;font:inherit;font-size:15px;font-weight:600}
 .b1{background:var(--accent-soft);color:var(--accent)}
 .b2{background:var(--accent);color:#fff}
-dialog{border:0;border-radius:16px;padding:0;width:min(520px,92vw);max-height:80vh}
-dialog::backdrop{background:rgba(0,0,0,.45)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:8;display:flex;align-items:center;justify-content:center}
+.ov-in{background:#fff;border-radius:16px;width:92vw;max-width:520px;max-height:80vh;overflow:hidden}
+.warn{background:#fff4e0;border:1px solid #f0d49a;color:#7a5200;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13.5px}
 .dlg-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 .dlg-h h3{margin:0;font-size:16px}
 .dlg-h button{border:0;background:none;font-size:22px;color:var(--muted)}
@@ -62,7 +63,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .hist div{flex:1;font-size:14px}
 .hist small{color:var(--muted);display:block}
 .hist button{border:0;border-radius:9px;padding:8px 11px;font:inherit;font-size:13px}
-.toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#16211e;color:#fff;
+.toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#16211e;color:#fff;max-width:88vw;text-align:center;
   padding:9px 16px;border-radius:20px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 #printArea{display:none}
@@ -71,8 +72,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   body>*:not(#printArea){display:none!important}
   html,body{background:#fff}
   #printArea{display:block}
-  #printArea img{display:block;width:210mm;height:296mm;break-after:page}
-  #printArea img:last-child{break-after:auto}
+  #printArea img{display:block;width:98%;height:auto;margin:0 auto;page-break-after:always;break-after:page;page-break-inside:avoid}
+  #printArea img:last-child{page-break-after:auto;break-after:auto}
 }
 </style>
 </head>
@@ -84,6 +85,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </header>
 
 <div class="wrap">
+  <div class="warn" id="warnStore" hidden>هذا المتصفح يمنع حفظ البيانات، فالسجل لن يبقى بعد إغلاق الصفحة. افتح الرابط في Safari أو Chrome مباشرةً (وليس في التصفّح الخاص) ليعمل الحفظ.</div>
   <section class="card">
     <h2>بيانات الوردية</h2>
     <div class="grid">
@@ -164,10 +166,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
 </div></div>
 
-<dialog id="dlgHist">
+<div class="ov" id="dlgHist" hidden><div class="ov-in">
   <div class="dlg-h"><h3>سجل الإقفالات</h3><button id="dlgClose" aria-label="إغلاق">×</button></div>
   <div class="dlg-b" id="histList"></div>
-</dialog>
+</div></div>
 <div class="toast" id="toast"></div>
 <div id="printArea"></div>
 
@@ -182,8 +184,18 @@ function today() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function load(k, def) { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } }
-function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+/* إن منع المتصفح التخزين (تصفّح خاص أو معاينة داخل تطبيق) نحتفظ بالبيانات في الذاكرة ونُعلم المستخدم */
+const MEM = {};
+let canStore = true;
+try { localStorage.setItem('closing.t', '1'); localStorage.removeItem('closing.t'); } catch (e) { canStore = false; }
+function load(k, def) {
+  try { const v = canStore ? localStorage.getItem(k) : MEM[k]; return (v && JSON.parse(v)) || def; } catch (e) { return def; }
+}
+function store(k, v) {
+  const j = JSON.stringify(v);
+  if (canStore) { try { localStorage.setItem(k, j); return true; } catch (e) { canStore = false; } }
+  MEM[k] = j; return false;
+}
 
 function blank() {
   const p = load(K_PREF, {});
@@ -272,7 +284,7 @@ function refresh() {
   store(K_DRAFT, S);
   store(K_PREF, { store: S.store, branch: S.branch, register: S.register, cashier: S.cashier, cur: S.cur });
 }
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+function toast(m, ms) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms || 2200); }
 
 document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => { setPath(el.dataset.k, el.value); refresh(); }));
 $('#useDen').onchange = e => { S.useDen = e.target.checked; renderDen(); refresh(); };
@@ -286,11 +298,17 @@ $('#btnNew').onclick = () => {
 function saveHist() {
   const h = load(K_HIST, []).filter(x => x.id !== S.id);
   h.unshift(JSON.parse(JSON.stringify(S)));
-  store(K_HIST, h.slice(0, 200));
+  return store(K_HIST, h.slice(0, 200));
 }
-$('#btnSave').onclick = () => { saveHist(); toast('حُفظ في السجل'); };
-$('#btnHist').onclick = () => { renderHist(); $('#dlgHist').showModal(); };
-$('#dlgClose').onclick = () => $('#dlgHist').close();
+const openHist = () => { renderHist(); $('#dlgHist').hidden = false; };
+const closeHist = () => { $('#dlgHist').hidden = true; };
+$('#btnSave').onclick = () => {
+  saveHist(); openHist();
+  toast(canStore ? 'حُفظ في السجل ✓' : 'حُفظ مؤقتاً فقط — المتصفح يمنع الحفظ الدائم');
+};
+$('#btnHist').onclick = openHist;
+$('#dlgClose').onclick = closeHist;
+$('#dlgHist').onclick = e => { if (e.target.id === 'dlgHist') closeHist(); };
 function renderHist() {
   const box = $('#histList'); box.innerHTML = '';
   const h = load(K_HIST, []);
@@ -305,7 +323,7 @@ function renderHist() {
     info.append(sm);
     const open = document.createElement('button'); open.textContent = 'فتح'; open.className = 'btn-soft';
     const del = document.createElement('button'); del.textContent = 'حذف'; del.style.cssText = 'background:#fbe9e7;color:var(--bad)';
-    open.onclick = () => { S = Object.assign(blank(), JSON.parse(JSON.stringify(x))); fillInputs(); $('#dlgHist').close(); scrollTo(0, 0); };
+    open.onclick = () => { S = Object.assign(blank(), JSON.parse(JSON.stringify(x))); fillInputs(); closeHist(); scrollTo(0, 0); };
     del.onclick = () => { if (confirm('حذف هذا الإقفال من السجل؟')) { store(K_HIST, load(K_HIST, []).filter(y => y.id !== x.id)); renderHist(); } };
     row.append(info, open, del); box.append(row);
   });
@@ -499,14 +517,37 @@ $('#btnShare').onclick = async () => {
   toast('نُزِّل ملف PDF');
 };
 
-$('#btnPrint').onclick = async () => {
-  saveHist();
+/* بعض متصفحات الجوال تتجاهل print() إن لم تُستدعَ داخل النقرة نفسها، فنجهّز الصور عند لمس الزر
+   ونطبع فور النقر. وإن لم تظهر نافذة الطباعة نرشد إلى الطباعة من قائمة المشاركة. */
+let prep = null;
+function preparePrint() {
   const area = $('#printArea'); area.innerHTML = '';
   const imgs = renderPages().map(cv => { const im = new Image(); im.src = cv.toDataURL('image/jpeg', 0.92); area.append(im); return im; });
-  await Promise.all(imgs.map(im => im.decode().catch(() => {})));
-  window.print();
+  const p = { at: Date.now(), done: false };
+  p.ready = Promise.all(imgs.map(im => im.decode ? im.decode().catch(() => {}) : null)).then(() => { p.done = true; });
+  prep = p;
+}
+let printShown = false;
+addEventListener('beforeprint', () => { printShown = true; });
+function doPrint() {
+  printShown = false;
+  let ok = typeof window.print === 'function';
+  if (ok) { try { window.print(); } catch (e) { ok = false; } }
+  setTimeout(() => {
+    if (!ok || !printShown) toast('إن لم تظهر نافذة الطباعة: اضغط «مشاركة PDF» ثم اختر «طباعة» من القائمة', 6000);
+  }, ok ? 1500 : 0);
+}
+const btnPrint = $('#btnPrint');
+btnPrint.addEventListener('pointerdown', preparePrint);
+btnPrint.addEventListener('touchstart', () => { if (!prep || Date.now() - prep.at > 1000) preparePrint(); }, { passive: true });
+btnPrint.onclick = () => {
+  saveHist();
+  if (!prep || Date.now() - prep.at > 5000) preparePrint();
+  const p = prep; prep = null;
+  if (p.done) doPrint(); else p.ready.then(doPrint);
 };
 
+$('#warnStore').hidden = canStore;
 fillInputs();
 </script>
 </body>
