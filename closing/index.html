@@ -87,7 +87,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <section class="card">
     <h2>بيانات الوردية</h2>
     <div class="grid">
-      <label class="f full">اسم المتجر<input data-k="store" placeholder="حمد جبر حمد شعيب"></label>
+      <label class="f full">اسم المتجر<input data-k="store" placeholder="مثال: أسواق النخبة"></label>
       <label class="f">الفرع<input data-k="branch"></label>
       <label class="f">رقم الصندوق<input data-k="register"></label>
       <label class="f">التاريخ<input type="date" data-k="date"></label>
@@ -187,8 +187,8 @@ function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 
 function blank() {
   const p = load(K_PREF, {});
-  return { id: Date.now().toString(36), store: p.store || 'حمد جبر حمد شعيب', branch: p.branch || '', register: p.register || '',
-    cashier: p.cashier || '', cur: p.cur || 'ر.س', date: today(), shift: '',
+  return { id: Date.now().toString(36), store: p.store || '', branch: p.branch || '', register: p.register || '',
+    cashier: p.cashier || 'حمد جبر حمد شعيب', cur: p.cur || 'ر.س', date: today(), shift: '',
     sales: { cash: '', mada: '', card: '', transfer: '', credit: '' }, returnsCash: '', opening: '',
     expenses: [], useDen: false, den: {}, actualCash: '', posActual: '', deposit: '', notes: '' };
 }
