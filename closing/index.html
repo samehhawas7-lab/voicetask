@@ -86,7 +86,8 @@ input.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
   body>*:not(#printArea){display:none!important}
   html,body{background:#fff}
   #printArea{display:block}
-  #printArea img{display:block;width:98%;height:auto;margin:0 auto;page-break-after:always;break-after:page;page-break-inside:avoid}
+  #printArea img{display:block;width:auto;height:auto;max-width:100%;max-height:255mm;max-height:min(94vh,255mm);margin:0 auto;
+    page-break-after:always;break-after:page;page-break-inside:avoid}
   #printArea img:last-child{page-break-after:auto;break-after:auto}
 }
 </style>
@@ -275,8 +276,9 @@ async function addFiles(files) {
       cv.width = Math.round(it.img.naturalWidth * k); cv.height = Math.round(it.img.naturalHeight * k);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
       g.drawImage(it.img, 0, 0, cv.width, cv.height);
-      const small = await mkPhoto(cv.toDataURL('image/jpeg', 0.85));
-      if (small) P.push(small);
+      const u = cv.toDataURL('image/jpeg', 0.85); cv.width = cv.height = 0;
+      const small = u.indexOf('data:image/jpeg') === 0 ? await mkPhoto(u) : null;
+      if (small) P.push(small); else toast('تعذّرت إضافة الصورة — جرّب مرة أخرى');
     } else toast('تعذّر قراءة الصورة');
     URL.revokeObjectURL(url);
   }
@@ -423,12 +425,27 @@ const PW = 1654, PH = 2339, M = 100;   // A4 بدقة 200 نقطة/بوصة
 const FONT = '"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,system-ui,"Segoe UI",Tahoma,Arial,sans-serif';
 
 function renderPages() {
+  /* لوحة واحدة تُعاد لكل الصفحات، وكل صفحة تتحوّل إلى JPEG فور اكتمالها: متصفحات الجوال تحدّ ذاكرة
+     canvas، وتجاوزها يُخرج صفحات بيضاء. نُرجع روابط data للصفحات. */
   const c = calc(), pages = [];
-  let cv, g, y;
+  const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
+  const g = cv.getContext('2d');
+  if (!g) throw new Error('canvas');
+  const stamp = new Date().toLocaleString('en-GB', { hour12: false }).replace(',', '');
+  let y, started = false;
+  const finish = () => {
+    g.textBaseline = 'middle'; g.fillStyle = '#9aa7a2'; g.font = '400 22px ' + FONT; g.direction = 'ltr';
+    g.textAlign = 'left'; g.fillText(stamp, M, PH - 60);
+    g.textAlign = 'right'; g.fillText(String(pages.length + 1), PW - M, PH - 60);
+    const u = cv.toDataURL('image/jpeg', 0.9);
+    if (u.indexOf('data:image/jpeg') !== 0) throw new Error('canvas');
+    pages.push(u);
+  };
   const newPage = () => {
-    cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
-    g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
-    g.textBaseline = 'middle'; pages.push(cv); y = M;
+    if (started) finish();
+    started = true;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+    g.textBaseline = 'middle'; y = M;
   };
   const need = h => { if (y + h > PH - M) newPage(); };
   const rtl = (t, x, yy, font, color, align) => {
@@ -540,7 +557,8 @@ function renderPages() {
   }
 
   /* التوقيعات */
-  need(130); y += 76;
+  if (y + 130 > PH - 75) newPage();
+  y += 76;
   [['توقيع المسؤول', PW - M - half / 2], ['توقيع المشرف', M + half / 2]].forEach(([t, x]) => {
     g.strokeStyle = '#66756f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 220, y); g.lineTo(x + 220, y); g.stroke();
     rtl(t, x, y + 36, '400 28px ' + FONT, '#66756f', 'center');
@@ -554,19 +572,14 @@ function renderPages() {
     g.drawImage(ph.img, (PW - w) / 2, pad + (PH - pad - bottom - h) / 2, w, h);
   });
 
-  /* تذييل وترقيم */
-  const stamp = new Date().toLocaleString('en-GB', { hour12: false }).replace(',', '');
-  pages.forEach((p, i) => {
-    const gg = p.getContext('2d'); gg.textBaseline = 'middle'; gg.fillStyle = '#9aa7a2'; gg.font = '400 22px ' + FONT;
-    gg.direction = 'ltr'; gg.textAlign = 'left'; gg.fillText(stamp, M, PH - 60);
-    gg.textAlign = 'right'; gg.fillText((i + 1) + ' / ' + pages.length, PW - M, PH - 60);
-  });
+  finish();
+  cv.width = cv.height = 0;
   return pages;
 }
 
 /* ---------- PDF: كل صفحة صورة JPEG داخل ملف PDF نبنيه يدوياً ---------- */
-function jpegBytes(cv) {
-  const b = atob(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+function jpegBytes(url) {
+  const b = atob(url.split(',')[1]);
   const u = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   return u;
@@ -580,13 +593,13 @@ function buildPdf(pages) {
   const n = pages.length;
   obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => push('<< /Type /Pages /Count ' + n + ' /Kids [' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>'));
-  pages.forEach((cv, i) => {
-    const p = 3 + i * 3, jpg = jpegBytes(cv);
+  pages.forEach((url, i) => {
+    const p = 3 + i * 3, jpg = jpegBytes(url);
     const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
     obj(p, () => push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>'));
     obj(p + 1, () => push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'));
     obj(p + 2, () => {
-      push('<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height +
+      push('<< /Type /XObject /Subtype /Image /Width ' + PW + ' /Height ' + PH +
         ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
       push(jpg); push('\nendstream');
     });
@@ -601,7 +614,9 @@ function fileName() { return 'إقفال-المسؤول-' + (S.date || today()) 
 
 $('#btnShare').onclick = async () => {
   saveHist();
-  const blob = buildPdf(renderPages());
+  let blob;
+  try { blob = buildPdf(renderPages()); }
+  catch (e) { toast('تعذّر إنشاء الملف — أغلق الصفحة وافتحها من جديد ثم أعد المحاولة', 6000); return; }
   const file = new File([blob], fileName(), { type: 'application/pdf' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: 'الإقفال اليومي ' + S.date }); return; }
@@ -619,7 +634,9 @@ $('#btnShare').onclick = async () => {
 let prep = null;
 function preparePrint() {
   const area = $('#printArea'); area.innerHTML = '';
-  const imgs = renderPages().map(cv => { const im = new Image(); im.src = cv.toDataURL('image/jpeg', 0.92); area.append(im); return im; });
+  let urls = [];
+  try { urls = renderPages(); } catch (e) { toast('تعذّر تجهيز الطباعة — أغلق الصفحة وافتحها من جديد', 6000); }
+  const imgs = urls.map(u => { const im = new Image(); im.src = u; area.append(im); return im; });
   const p = { at: Date.now(), done: false };
   p.ready = Promise.all(imgs.map(im => im.decode ? im.decode().catch(() => {}) : null)).then(() => { p.done = true; });
   prep = p;
