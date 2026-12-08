@@ -148,7 +148,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <button class="iconbtn" id="btnHelp" title="الاختصارات">؟</button>
     </div>
     <div class="search"><input id="q" type="search" placeholder="ابحث عن قناة…" autocomplete="off"></div>
-    <div class="checkbar" id="checkbar" hidden><span id="checkText"></span><button type="button" class="btn danger" id="doDelDead" hidden>حذف المعطّلة</button><button type="button" class="btn" id="doCheckClose">إخفاء</button></div>
+    <div class="checkbar" id="checkbar" hidden><span id="checkText"></span><button type="button" class="btn danger" id="doDelDead" hidden>حذف المعطّلة</button><button type="button" class="btn danger" id="doBulkStop" hidden>إيقاف</button><button type="button" class="btn" id="doCheckClose">إخفاء</button></div>
     <div class="groups" id="groups"></div>
     <div class="list" id="list" role="listbox" aria-label="القنوات"></div>
   </aside>
@@ -210,6 +210,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
     <div data-pane="public" hidden>
       <p class="hint">قوائم عامة من مشروع iptv-org يجمعها متطوّعون من بثّ متاح للعامة. بعد الإضافة يفحص التطبيق القنوات الجديدة من جهازك ويحذف المعطّلة تلقائياً. الفحص يستغرق دقائق حسب عدد القنوات.</p>
       <div class="row" id="publicBtns"></div>
+      <p class="hint" style="margin-top:16px">«كل القنوات» يضيف قنوات كل الدول (حوالي 10 آلاف، بدون قنوات البالغين) دولةً بعد دولة: يفحص كل دولة ويحذف معطّلاتها ثم ينتقل للتالية. قد يستغرق ساعات، ويمكنك إيقافه ثم متابعته لاحقاً من حيث توقّف.</p>
+      <div class="row"><button type="button" class="btn primary" id="doBulk">كل القنوات</button></div>
+      <label class="row" style="align-items:center;margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" id="inAdult"> تضمين قنوات البالغين (+18) في مجموعة منفصلة</label>
     </div>
     <div data-pane="epg" hidden>
       <p class="hint">دليل البرامج بصيغة XMLTV (‎.xml‎ أو ‎.xml.gz‎). إن كانت قائمة M3U تحتوي رابط الدليل (url-tvg) يُحمَّل تلقائياً. تُربط القنوات بالدليل عبر tvg-id أو بالاسم.</p>
@@ -1024,31 +1027,35 @@ var renderT = null;
 function renderSoon(){ if (!renderT) renderT = setTimeout(function(){ renderT = null; renderList(); }, 400); }
 function checkAll(opts){
   opts = opts || {};
-  if (checking || !state.channels.length) return;
+  if (checking || !state.channels.length) return false;
   var list = opts.ids ? state.channels.filter(function(c){ return opts.ids.indexOf(c.id) >= 0; }) : state.channels.slice();
-  if (!list.length) return;
+  if (!list.length) return false;
   checking = true;
-  var i = 0, doneN = 0, ok = 0, label = opts.label ? opts.label + ": " : "";
+  var i = 0, inflight = 0, doneN = 0, ok = 0, label = opts.label ? opts.label + ": " : "";
   list.forEach(function(c){ health[c.id] = 2; });
   renderList(); setCheck(label + "جارٍ فحص 0 من " + list.length + "…");
   function next(){
-    if (i >= list.length) return;
-    var c = list[i++];
+    if (i >= list.length || (opts.shouldStop && opts.shouldStop())){ if (!inflight) finish(); return; }
+    var c = list[i++]; inflight++;
     probe(c).then(function(good){
-      health[c.id] = good ? 1 : 0; if (good) ok++; doneN++;
-      renderSoon();
-      if (doneN < list.length){ if (doneN % 10 === 0) saveHealth(); setCheck(label + "جارٍ فحص " + doneN + " من " + list.length + "… تعمل حتى الآن: " + ok); next(); }
-      else {
-        checking = false; saveHealth();
-        var dead = list.length - ok;
-        if (opts.autoDelete && dead){
-          removeIds(list.filter(function(c){ return health[c.id] === 0; }).map(function(c){ return c.id; }));
-          setCheck(label + "انتهى الفحص: أُبقيت " + ok + " قناة تعمل، وحُذفت " + dead + " معطّلة.", 0);
-        } else setCheck(label + "تعمل " + ok + " من " + list.length + " قناة على جهازك" + (dead ? "، و" + dead + " لا تعمل." : "."), dead);
-      }
+      inflight--; health[c.id] = good ? 1 : 0; if (good) ok++; doneN++;
+      renderSoon(); if (doneN % 10 === 0) saveHealth();
+      setCheck(label + "جارٍ فحص " + doneN + " من " + list.length + "… تعمل حتى الآن: " + ok);
+      next();
     });
   }
+  function finish(){
+    if (!checking) return;
+    checking = false; saveHealth();
+    var checked = list.slice(0, i), unchecked = list.slice(i), dead = checked.length - ok;
+    if (opts.autoDelete && dead){
+      removeIds(checked.filter(function(c){ return health[c.id] === 0; }).map(function(c){ return c.id; }));
+      setCheck(label + "انتهى الفحص: أُبقيت " + ok + " قناة تعمل، وحُذفت " + dead + " معطّلة.", 0);
+    } else setCheck(label + "تعمل " + ok + " من " + checked.length + " قناة على جهازك" + (dead ? "، و" + dead + " لا تعمل." : "."), dead);
+    if (opts.onDone) opts.onDone(ok, dead, unchecked);
+  }
   for (var k = 0; k < Math.min(6, list.length); k++) next(); // ست قنوات في نفس الوقت
+  return true;
 }
 function deleteDead(){
   var dead = state.channels.filter(function(c){ return health[c.id] === 0; });
@@ -1072,7 +1079,22 @@ var PUBLIC = [
   ["أخبار من العالم", "https://iptv-org.github.io/iptv/categories/news.m3u"],
   ["أفلام", "https://iptv-org.github.io/iptv/categories/movies.m3u"]
 ];
-var ADULT = /(^|[^a-z])(xxx|adult|porn|erotic|18\+)/i;
+var ADULT = /(^|[^a-z])(xxx|adult|porn|erotic|18\+)/i, ADULT_GROUP = "+18";
+// يرتّب القنوات المستوردة: يستبعد http، ويفصل قنوات البالغين أو يستبعدها حسب إعداد المستخدم
+function prepImport(list, group){
+  return list.filter(function(c){
+    if (!/^https:/i.test(c.url)) return false;
+    var adult = ADULT.test(c.name + " " + c.group);
+    if (adult && !state.adultOk) return false;
+    c.group = adult ? ADULT_GROUP : group;
+    return true;
+  });
+}
+$("inAdult").checked = !!state.adultOk;
+$("inAdult").onchange = function(){
+  if (this.checked && !confirm("هذا الخيار يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")){ this.checked = false; return; }
+  state.adultOk = this.checked; save();
+};
 PUBLIC.forEach(function(pl){
   var b = document.createElement("button");
   b.type = "button"; b.className = "btn primary"; b.textContent = pl[0];
@@ -1085,8 +1107,7 @@ function importPublic(name, url){
   fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
     var all = parseM3U(txt);
     // نستبعد روابط http (لا تعمل داخل صفحة https) وأيّ قناة للبالغين، ونوحّد اسم المجموعة
-    var l = all.filter(function(c){ return /^https:/i.test(c.url) && !ADULT.test(c.name + " " + c.group); });
-    l.forEach(function(c){ c.group = name; });
+    var l = prepImport(all, name);
     var before = {}; state.channels.forEach(function(c){ before[c.id] = 1; });
     var n = addChannels(l);
     if (!n) return setStatus("قنوات «" + name + "» موجودة مسبقاً.");
@@ -1099,6 +1120,70 @@ $("btnCheck").onclick = checkAll;
 $("doCheck").onclick = function(){ $("dlgAdd").close(); checkAll(); };
 $("doDelDead").onclick = deleteDead;
 $("doCheckClose").onclick = function(){ $("checkbar").hidden = true; };
+
+/* ---------------- كل القنوات: دولةً بعد دولة ---------------- */
+// الدول العربية أولاً، ثم الإنجليزية، ثم الباقي. التقدّم يُحفظ ليُتابَع لاحقاً.
+var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so dj km " +
+  "gb us ca au ie nz fr de it es pt nl be ch at tr in pk bd " +
+  "ad af ag al am ao ar aw az ba bb bf bg bi bj bm bn bo bq br bs bw by bz cd cf cg ci cl cm cn co cr cu cv cw cy cz " +
+  "dk dm do ec ee eh er et fi fj fm fo ga ge gf gh gl gm gn gp gq gr gt gu gy hk hn hr ht hu id il ir is jm jp ke kg kh " +
+  "kn kp kr kz la lc li lk lr lt lu lv mc md me mg mk ml mm mn mo mq mt mu mv mw mx my mz na nc ne ng ni no np pa pe pf " +
+  "pg ph pl pr py ro rs ru rw se sg si sk sl sm sn sr st sv sx td tg th tj tl tm tt tw tz ua ug uy uz va vc ve vg vi vn " +
+  "ws xk yt za zm zw int").split(" ");
+var BKEY = "tvweb.bulk", bulkStop = false, bulkRunning = false;
+var regionName = (function(){
+  var dn = null; try{ dn = new Intl.DisplayNames(["ar"], {type:"region"}); }catch(e){}
+  return function(code){
+    if (code === "int") return "دولية";
+    try{ return (dn && dn.of(code.toUpperCase())) || code.toUpperCase(); }catch(e){ return code.toUpperCase(); }
+  };
+})();
+function bulkPos(){ try{ return JSON.parse(localStorage.getItem(BKEY)) || {next:0, kept:0, removed:0}; }catch(e){ return {next:0, kept:0, removed:0}; } }
+function setBulkPos(p){ try{ localStorage.setItem(BKEY, JSON.stringify(p)); }catch(e){} }
+function updateBulkBtn(){
+  var p = bulkPos();
+  $("doBulk").textContent = bulkRunning ? "جارٍ الإضافة…" :
+    p.next > 0 && p.next < BULK_CODES.length ? "متابعة كل القنوات (" + p.next + " من " + BULK_CODES.length + " دولة)" :
+    p.next >= BULK_CODES.length ? "كل القنوات (اكتمل، أعد من البداية)" : "كل القنوات";
+}
+$("doBulk").onclick = function(){
+  if (bulkRunning) return;
+  if (checking) return setStatus("انتظر حتى ينتهي الفحص الحالي.", true);
+  var p = bulkPos(); if (p.next >= BULK_CODES.length) p = {next:0, kept:0, removed:0};
+  $("dlgAdd").close();
+  bulkRunning = true; bulkStop = false; $("doBulkStop").hidden = false; updateBulkBtn();
+  bulkStep(p);
+};
+$("doBulkStop").onclick = function(){ bulkStop = true; $("doBulkStop").hidden = true; setCheck("جارٍ الإيقاف بعد القنوات قيد الفحص…"); };
+function bulkEnd(p, msg){
+  bulkRunning = false; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn();
+  setCheck(msg + " المجموع: أُبقيت " + p.kept + " قناة تعمل، وحُذفت " + p.removed + " معطّلة.", 0);
+}
+function bulkStep(p){
+  if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + BULK_CODES.length + " دولة.");
+  if (p.next >= BULK_CODES.length) return bulkEnd(p, "اكتملت إضافة كل الدول.");
+  var code = BULK_CODES[p.next], name = regionName(code);
+  var label = "(" + (p.next + 1) + "/" + BULK_CODES.length + ") " + name;
+  setCheck(label + ": جارٍ التحميل…");
+  var url = "https://iptv-org.github.io/iptv/countries/" + code + ".m3u";
+  fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
+    var l = prepImport(parseM3U(txt), name);
+    var before = {}; state.channels.forEach(function(c){ before[c.id] = 1; });
+    addChannels(l);
+    var ids = state.channels.filter(function(c){ return !before[c.id]; }).map(function(c){ return c.id; });
+    if (!ids.length){ p.next++; setBulkPos(p); return bulkStep(p); }
+    checkAll({ids: ids, autoDelete: true, label: label, shouldStop: function(){ return bulkStop; },
+      onDone: function(ok, dead, unchecked){
+        if (unchecked.length) removeIds(unchecked.map(function(c){ return c.id; })); // ما لم يُفحص بسبب الإيقاف
+        p.kept += ok; p.removed += dead;
+        if (!bulkStop) p.next++;
+        setBulkPos(p); bulkStep(p);
+      }});
+  }).catch(function(){
+    p.next++; setBulkPos(p); bulkStep(p); // دولة بلا قائمة: ننتقل للتالية
+  });
+}
+updateBulkBtn();
 // عند نجاح تشغيل قناة أو فشلها نحدّث حالتها أيضاً
 video.addEventListener("playing", function(){ if (current && health[current.id] !== 1){ health[current.id] = 1; saveHealth(); } });
 
