@@ -56,6 +56,7 @@ video{width:100%;height:100%;background:#000;display:block}
 .msg{background:rgba(10,13,19,.85);border:1px solid var(--line);border-radius:14px;padding:18px 22px;max-width:520px;line-height:1.8;pointer-events:auto}
 .msg.err{border-color:var(--bad)}
 .msg b{display:block;font-size:18px;margin-bottom:4px}
+.msg .tech{display:block;margin-top:8px;font-size:12px;color:var(--muted);direction:ltr;font-family:ui-monospace,Menlo,monospace}
 .spinner{width:46px;height:46px;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .osd{position:absolute;top:20px;inset-inline-start:20px;background:rgba(10,13,19,.82);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;transition:opacity .3s;pointer-events:none;max-width:70%}
@@ -479,8 +480,8 @@ function play(c){
         // محاولة أخيرة بالمشغّل المدمج في المتصفّح (لا يحتاج CORS)
         hls.destroy(); hls = null; video.src = c.url; tryPlay(); return;
       }
-      showError("تعذّر تشغيل القناة", d.type === Hls.ErrorTypes.NETWORK_ERROR
-        ? "الرابط لا يستجيب، أو أن القناة تمنع التشغيل من مواقع أخرى (CORS)." : "صيغة البثّ غير مدعومة.");
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) diagnose(c, "hls.js", d.details + (d.response && d.response.code ? " " + d.response.code : ""));
+      else showError("تعذّر تشغيل القناة", "صيغة البثّ غير مدعومة.", "hls.js · " + d.details);
     });
     hls.loadSource(c.url); hls.attachMedia(video); tryPlay();
   }, function(){
@@ -500,10 +501,24 @@ video.addEventListener("playing", function(){ setOverlay(""); });
 video.addEventListener("waiting", function(){ if (current) setOverlay('<div class="spinner"></div>'); });
 video.addEventListener("error", function(){
   if (hls || !current || !video.getAttribute("src")) return;
-  showError("تعذّر تشغيل القناة", "الرابط لا يستجيب، أو أن القناة غير متاحة في بلدك أو تمنع التشغيل من مواقع أخرى.");
+  var me = video.error;
+  diagnose(current, "native", me ? "MEDIA_ERR " + me.code + (me.message ? " " + me.message : "") : "error");
 });
 function setOverlay(html){ $("overlay").innerHTML = html; }
-function showError(t, d){ setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+'</div>'); }
+function showError(t, d, tech){ setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+(tech ? '<span class="tech">'+esc(tech)+'</span>' : '')+'</div>'); }
+// سطر تقني صغير يساعد على معرفة سبب الفشل: المشغّل، نوع الخطأ، ورمز ردّ الخادم إن أمكن قراءته
+function diagnose(c, player, detail){
+  var host = ""; try{ host = new URL(c.url).host; }catch(e){}
+  var base = player + " · " + detail + " · " + host;
+  showError("تعذّر تشغيل القناة", "الرابط لا يستجيب، أو أن القناة غير متاحة في بلدك أو تمنع التشغيل من مواقع أخرى.", base);
+  fetch(c.url, {cache:"no-store"}).then(function(r){
+    if (current === c) showError("تعذّر تشغيل القناة",
+      r.status === 403 || r.status === 451 ? "الخادم رفض الطلب: القناة غالباً غير متاحة في بلدك." :
+      r.status === 404 ? "رابط القناة لم يعد موجوداً." : "الخادم يستجيب لكن البثّ لم يعمل.", base + " · HTTP " + r.status);
+  }, function(){
+    if (current === c) showError("تعذّر تشغيل القناة", "الخادم لا يسمح بالتشغيل من خارج موقعه، أو لا يمكن الوصول إليه.", base + " · blocked/CORS");
+  });
+}
 
 function zap(d){
   // التنقّل بين القنوات بالترتيب الحالي للقائمة المعروضة (أو كل القنوات إن كانت الحالية خارجها)
