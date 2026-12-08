@@ -57,7 +57,8 @@ button{cursor:pointer}
 .empty{color:var(--muted);text-align:center;padding:40px 20px;line-height:1.9}
 /* ---------- المشغّل ---------- */
 .stage{position:relative;background:#000;min-width:0;min-height:0}
-video{width:100%;height:100%;background:#000;display:block}
+video{width:100%;height:100%;background:#000;display:block;object-fit:contain}
+video.fill{object-fit:cover}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}
 .msg{background:rgba(10,13,19,.85);border:1px solid var(--line);border-radius:14px;padding:18px 22px;max-width:520px;line-height:1.8;pointer-events:auto}
 .msg.err{border-color:var(--bad)}
@@ -165,6 +166,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <button class="iconbtn" id="btnGuide" title="دليل البرامج">📅</button>
       <button class="iconbtn" id="btnFav" title="مفضّلة">☆</button>
       <button class="iconbtn" id="btnList" title="القائمة">☰</button>
+      <button class="iconbtn" id="btnFit" title="حجم الصورة: كاملة / تعبئة الشاشة">⤢</button>
       <button class="iconbtn" id="btnFull" title="ملء الشاشة">⛶</button>
     </div>
   </main>
@@ -266,6 +268,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <kbd>رجوع / Esc</kbd><span>إغلاق القائمة أو الرجوع</span>
       <kbd>F</kbd><span>وضع التلفزيون (ملء الشاشة)</span>
       <kbd>M</kbd><span>كتم الصوت</span>
+      <kbd>Z</kbd><span>حجم الصورة: كاملة أو تعبئة الشاشة (زر ⤢)</span>
       <kbd>S</kbd><span>إضافة/إزالة من المفضّلة</span>
       <kbd>L</kbd><span>آخر قناة شوهدت</span>
       <kbd>G / Guide</kbd><span>دليل البرامج للقناة المحدّدة (◀ ▶ لتغيير القناة)</span>
@@ -651,6 +654,7 @@ document.addEventListener("keydown", function(e){
     else if (back){ setFull(false); e.preventDefault(); }
   }
   if (k === "f" || k === "F"){ setFull(!isFull()); }
+  else if (k === "z" || k === "Z"){ toggleFit(); }
   else if (k === "m" || k === "M"){ video.muted = !video.muted; toast(video.muted ? "كتم الصوت" : "الصوت يعمل"); }
   else if (k === "s" || k === "S"){ toggleFav(); }
   else if (k === "l" || k === "L"){ var p = byId(state.prev); if (p) play(p); }
@@ -665,6 +669,22 @@ $("btnNext").onclick = function(){ zap(1); };
 $("btnFav").onclick = toggleFav;
 $("btnGuide").onclick = function(){ openGuide(current || view[sel]); };
 $("btnFull").onclick = function(){ setFull(!isFull()); };
+/* ---------------- حجم الصورة ---------------- */
+// «كاملة» تعرض الصورة كلها بلا قصّ (الافتراضي)، و«تعبئة» تملأ الشاشة وتقصّ الأطراف.
+// الرجوع إلى «كاملة» يلغي أيضاً أيّ تكبير للصفحة بالإصبعين.
+function applyFit(){ video.classList.toggle("fill", state.fit === "fill"); }
+function resetPageZoom(){
+  var m = document.querySelector('meta[name="viewport"]'), orig = m.getAttribute("content");
+  m.setAttribute("content", orig + ", maximum-scale=1");
+  setTimeout(function(){ m.setAttribute("content", orig); }, 300);
+}
+function toggleFit(){
+  state.fit = state.fit === "fill" ? "fit" : "fill"; save(); applyFit();
+  if (state.fit === "fit") resetPageZoom();
+  toast(state.fit === "fill" ? "تعبئة الشاشة" : "الصورة كاملة");
+}
+$("btnFit").onclick = toggleFit;
+applyFit();
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
 $("btnHelp").onclick = function(){ $("dlgHelp").showModal(); };
 $("btnAdd").onclick = function(){ setStatus(""); updateManage(); $("dlgAdd").showModal(); };
