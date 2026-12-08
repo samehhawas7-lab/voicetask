@@ -193,7 +193,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <p class="hint">قنوات مجانية تبثّها جهاتها الرسمية على الإنترنت من خوادمها. قد يتغيّر رابط أيّ قناة أو تُقيَّد في بعض الدول.</p>
       <p class="hint" id="readyList" style="color:var(--text)"></p>
       <div class="row"><button type="button" class="btn primary" id="doReady">إضافة القنوات الأجنبية</button></div>
-      <p class="hint" style="margin-top:16px">قنوات أفلام مجانية من مالكيها (أمريكا وبريطانيا). غالباً تعمل داخل بلدها فقط، فقد لا تعمل عندك.</p>
+      <p class="hint" style="margin-top:16px">قنوات أفلام ومسلسلات مجانية من مجموعة MBC (منصة شاهد). تعمل في السعودية والخليج، وقد لا تعمل خارج المنطقة.</p>
       <p class="hint" id="moviesList" style="color:var(--text)"></p>
       <div class="row"><button type="button" class="btn primary" id="doMovies">إضافة قنوات الأفلام</button></div>
     </div>
@@ -289,13 +289,15 @@ var FOREIGN = [
   ["Bloomberg TV Europe", "https://bloomberg.com/media-manifest/streams/eu.m3u8", "BloombergTV.us@Europe"],
   ["Bloomberg TV US", "https://bloomberg.com/media-manifest/streams/us.m3u8", "BloombergTV.us@US"]
 ];
-// قنوات أفلام مجانية مدعومة بالإعلانات من مالكيها (قد تكون محصورة جغرافياً)
+// قنوات أفلام ومسلسلات مجانية من مجموعة MBC، من خوادم شاهد الرسمية (تعمل في السعودية والخليج)
 var MOVIES_GROUP = "أفلام";
 var MOVIES = [
-  ["GREAT! movies", "https://amg01753-narrativeuk-amg01753c3-lg-gb-1833.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatmovies-lggb/playlist.m3u8", "GREATmovies.uk@UK"],
-  ["GREAT! romance", "https://amg01753-narrativeuk-amg01753c2-lg-gb-1832.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatchristmas-lggb/playlist.m3u8", "GREATromance.uk@UK"],
-  ["Hallmark Movies & More", "https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709", "HallmarkMoviesMore.us@SD"],
-  ["Scares by Shudder", "https://d3pxo1qcgzxtxs.cloudfront.net/10005/99951349/hls/playlist.m3u8?ads.xumo_channelId=99951349", "ScaresbyShudder.us@SD"]
+  ["Aflam أفلام", "https://shd-amg-fast.edgenextcdn.net/tx001/playlist.m3u8", "Aflam.sa@SD"],
+  ["Movies Action", "https://shd-amg-fast.edgenextcdn.net/tx011/playlist.m3u8", "MoviesAction.sa@SD"],
+  ["Movies Thriller", "https://shd-amg-fast.edgenextcdn.net/tx012/playlist.m3u8", "MoviesThriller.sa@SD"],
+  ["MBC 4", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-4/24f134f1cd63db9346439e96b86ca6ed/index.m3u8", "MBC4.ae@SD"],
+  ["MBC Drama", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-drama/2c28a458e2f3253e678b07ac7d13fe71/index.m3u8", "MBCDrama.ae@SD"],
+  ["MBC Bollywood", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-bollywood/546eb40d7dcf9a209255dd2496903764/index.m3u8", "MBCBollywood.ae@SD"]
 ];
 
 /* ---------------- الحالة ---------------- */
