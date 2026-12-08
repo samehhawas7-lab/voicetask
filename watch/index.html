@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:h
   font-family:"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
 button,input,select{font:inherit;color:inherit}
 html,body,button,input,textarea,select,video{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 input,textarea,select{font-size:16px!important}
 button{cursor:pointer}
 .app{display:grid;grid-template-columns:360px 1fr;height:100vh;height:100dvh}
@@ -292,6 +293,8 @@ var DEMO = [
   {name:"Tears of Steel (تجريبية)", url:"https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8", group:"تجريبية", logo:""}
 ];
 var ALL = "__all", FAV = "__fav";
+// داخل تطبيق webOS على التلفزيون (أو عند فتح الصفحة بـ ?tv=1)
+var onTV = /[?&]tv=1/.test(location.search) || /Web0S|webOS/i.test(navigator.userAgent);
 // قنوات أجنبية مجانية من خوادم جهاتها الرسمية (tvg-id متوافق مع أدلّة iptv-org/epg)
 var FOREIGN_GROUP = "قنوات أجنبية";
 var FOREIGN = [
@@ -665,6 +668,7 @@ document.addEventListener("keydown", function(e){
     }
     else if (k === "Enter" || k === " "){ if (view[sel]){ play(view[sel]); if (isFull()) closeList(); } e.preventDefault(); }
     else if (back && isFull()){ closeList(); e.preventDefault(); }
+    else if (back && onTV){ window.close(); e.preventDefault(); } // في تطبيق التلفزيون: الرجوع يغلق التطبيق
   } else {
     if (k === "ArrowUp"){ zap(-1); e.preventDefault(); }
     else if (k === "ArrowDown"){ zap(1); e.preventDefault(); }

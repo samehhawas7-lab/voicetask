@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تلفزيون</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0e13;color:#eef2f8;
+    font-family:"Noto Sans Arabic","Noto Kufi Arabic",Tahoma,sans-serif}
+  .box{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}
+  .logo{width:120px;height:120px;border-radius:28px;background:linear-gradient(135deg,#3d8bfd,#7b5cff);display:grid;place-items:center;font-size:64px}
+  h1{margin:0;font-size:44px}
+  p{margin:0;font-size:28px;color:#8b97ab;line-height:1.7;max-width:1100px}
+  button{font:inherit;font-size:28px;color:#fff;background:#3d8bfd;border:0;border-radius:14px;padding:14px 40px}
+  button:focus{outline:4px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">📺</div>
+  <h1>تلفزيون</h1>
+  <p id="msg">جارٍ الفتح…</p>
+  <button id="retry" hidden>إعادة المحاولة</button>
+</div>
+<script>
+// غلاف تطبيق webOS: يفتح نسخة الويب المنشورة، فتصل كل التحديثات دون إعادة تثبيت.
+// القنوات والإعدادات تُحفظ في ذاكرة التطبيق على التلفزيون.
+(function(){
+  var URL_APP = "https://voicetask-swart.vercel.app/watch/?tv=1";
+  var msg = document.getElementById("msg"), retry = document.getElementById("retry");
+  function go(){
+    msg.textContent = "جارٍ الفتح…"; retry.hidden = true;
+    if (navigator.onLine === false) return fail();
+    location.replace(URL_APP);
+    setTimeout(fail, 15000); // إن لم يتمّ الانتقال خلال 15 ثانية
+  }
+  function fail(){
+    msg.textContent = "تعذّر الاتصال بالإنترنت. تأكّد أن التلفزيون متصل بالشبكة ثم أعد المحاولة.";
+    retry.hidden = false; retry.focus();
+  }
+  retry.onclick = go;
+  document.addEventListener("keydown", function(e){
+    if (e.keyCode === 461 || e.keyCode === 10009) window.close(); // زر الرجوع يغلق التطبيق
+  });
+  go();
+})();
+</script>
+</body>
+</html>
