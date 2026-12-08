@@ -387,7 +387,7 @@ function addChannels(list){
   var seen = {}; state.channels.forEach(function(c){ seen[c.url] = 1; });
   var added = 0;
   list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; } });
-  save(); renderGroups(); renderList();
+  save(); renderGroups(); renderList(true);
   return added;
 }
 
@@ -416,7 +416,8 @@ function setGroup(k){
   var on = $("groups").querySelector(".on"); if (on) on.scrollIntoView({inline:"center", block:"nearest"});
 }
 function numberOf(c){ return state.channels.indexOf(c) + 1; }
-function renderList(){
+function renderList(keep){
+  var box0 = $("list"), oldTop = box0.scrollTop, oldRendered = rendered;
   var q = $("q").value.trim().toLowerCase();
   view = state.channels.filter(function(c){
     if (state.group === FAV && state.favs.indexOf(c.id) < 0) return false;
@@ -433,8 +434,8 @@ function renderList(){
     box.appendChild(e); return;
   }
   rendered = 0;
-  appendMore(Math.max(PAGE, sel + 30));
-  scrollSel();
+  if (keep){ appendMore(Math.max(PAGE, oldRendered)); box.scrollTop = oldTop; }
+  else { appendMore(Math.max(PAGE, sel + 30)); scrollSel(); }
 }
 // نرسم القائمة على دفعات (150 قناة) ونضيف المزيد عند التمرير، حتى لا تثقل آلاف القنوات ذاكرة الجوال
 var PAGE = 150, rendered = 0;
@@ -459,7 +460,7 @@ function makeItem(c, i){
     b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
-      (h === 1 ? '<span class="hl ok" title="تعمل">●</span>' : h === 0 ? '<span class="hl bad" title="لا تعمل">✕</span>' : h === 2 ? '<span class="hl wait">…</span>' : '');
+      healthMark(h);
     b.querySelector(".nm").textContent = c.name;
     fillNow(b.querySelector(".gp"), c);
     if (c.logo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
@@ -1076,7 +1077,17 @@ function setCheck(text, dead){
   var b = $("doDelDead"); b.hidden = !dead; if (dead) b.textContent = "حذف المعطّلة (" + dead + ")";
 }
 var renderT = null;
-function renderSoon(){ if (!renderT) renderT = setTimeout(function(){ renderT = null; renderList(); }, checking ? 1500 : 400); }
+function healthMark(h){ return h === 1 ? '<span class="hl ok" title="تعمل">●</span>' : h === 0 ? '<span class="hl bad" title="لا تعمل">✕</span>' : h === 2 ? '<span class="hl wait">…</span>' : ''; }
+function refreshMarks(){
+  $("list").querySelectorAll(".ch").forEach(function(b){
+    var c = view[+b.dataset.i]; if (!c) return;
+    var h = health[c.id], old = b.querySelector(".hl");
+    b.classList.toggle("dead", h === 0);
+    if (old) old.remove();
+    var html = healthMark(h); if (html) b.insertAdjacentHTML("beforeend", html);
+  });
+}
+function renderSoon(){ if (!renderT) renderT = setTimeout(function(){ renderT = null; refreshMarks(); }, 700); }
 function checkAll(opts){
   opts = opts || {};
   if (checking || !state.channels.length) return false;
@@ -1086,7 +1097,7 @@ function checkAll(opts){
   checking = true;
   var i = 0, inflight = 0, doneN = 0, ok = 0, label = opts.label ? opts.label + ": " : "";
   list.forEach(function(c){ health[c.id] = 2; });
-  renderList(); setCheck(label + "جارٍ فحص 0 من " + list.length + "…");
+  refreshMarks(); setCheck(label + "جارٍ فحص 0 من " + list.length + "…");
   function next(){
     if (i >= list.length || (opts.shouldStop && opts.shouldStop())){ if (!inflight) finish(); return; }
     var c = list[i++]; inflight++;
@@ -1124,7 +1135,7 @@ function removeIds(ids){
   state.favs = state.favs.filter(function(id){ return !gone[id]; });
   if (current && gone[current.id]){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
   ids.forEach(function(id){ delete health[id]; }); saveHealth();
-  save(); renderGroups(); renderList();
+  save(); renderGroups(); renderList(true);
 }
 /* ---------------- القوائم العامة ---------------- */
 var PUBLIC = [
