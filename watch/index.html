@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,6 +18,8 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
   font-family:"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
 button,input,select{font:inherit;color:inherit}
+html,body,button,input,textarea,select,video{touch-action:manipulation}
+input,textarea,select{font-size:16px!important}
 button{cursor:pointer}
 .app{display:grid;grid-template-columns:360px 1fr;height:100vh;height:100dvh}
 /* ---------- القائمة ---------- */
@@ -385,7 +387,7 @@ function addChannels(list){
   var seen = {}; state.channels.forEach(function(c){ seen[c.url] = 1; });
   var added = 0;
   list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; } });
-  save(); renderGroups(); renderList();
+  save(); renderGroups(); renderList(true);
   return added;
 }
 
@@ -414,7 +416,8 @@ function setGroup(k){
   var on = $("groups").querySelector(".on"); if (on) on.scrollIntoView({inline:"center", block:"nearest"});
 }
 function numberOf(c){ return state.channels.indexOf(c) + 1; }
-function renderList(){
+function renderList(keep){
+  var box0 = $("list"), oldTop = box0.scrollTop, oldRendered = rendered;
   var q = $("q").value.trim().toLowerCase();
   view = state.channels.filter(function(c){
     if (state.group === FAV && state.favs.indexOf(c.id) < 0) return false;
@@ -430,8 +433,25 @@ function renderList(){
       : "لا توجد قنوات.<br>اضغط ＋ لإضافة قائمة تشغيل M3U.";
     box.appendChild(e); return;
   }
+  rendered = 0;
+  if (keep){ appendMore(Math.max(PAGE, oldRendered)); box.scrollTop = oldTop; }
+  else { appendMore(Math.max(PAGE, sel + 30)); scrollSel(); }
+}
+// نرسم القائمة على دفعات (150 قناة) ونضيف المزيد عند التمرير، حتى لا تثقل آلاف القنوات ذاكرة الجوال
+var PAGE = 150, rendered = 0;
+function appendMore(upto){
+  upto = Math.min(view.length, upto);
+  if (upto <= rendered) return;
   var frag = document.createDocumentFragment();
-  view.forEach(function(c, i){
+  for (var i = rendered; i < upto; i++) frag.appendChild(makeItem(view[i], i));
+  rendered = upto;
+  $("list").appendChild(frag);
+}
+$("list").addEventListener("scroll", function(){
+  var b = this;
+  if (rendered < view.length && b.scrollTop + b.clientHeight > b.scrollHeight - 600) appendMore(rendered + PAGE);
+}, {passive:true});
+function makeItem(c, i){
     var b = document.createElement("button");
     var h = health[c.id];
     b.className = "ch" + (i===sel ? " sel" : "") + (current && current.id===c.id ? " playing" : "") + (h === 0 ? " dead" : "");
@@ -440,21 +460,19 @@ function renderList(){
     b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
-      (h === 1 ? '<span class="hl ok" title="تعمل">●</span>' : h === 0 ? '<span class="hl bad" title="لا تعمل">✕</span>' : h === 2 ? '<span class="hl wait">…</span>' : '');
+      healthMark(h);
     b.querySelector(".nm").textContent = c.name;
     fillNow(b.querySelector(".gp"), c);
     if (c.logo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
     b.onclick = function(){ sel = i; play(c); };
-    frag.appendChild(b);
-  });
-  box.appendChild(frag);
-  scrollSel();
+    return b;
 }
 function initials(n){ return (n||"?").replace(/[^\p{L}\p{N}]/gu,"").slice(0,2) || "?"; }
 function esc(s){ return String(s).replace(/[&<>"]/g, function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]; }); }
 function moveSel(d){
   if (!view.length) return;
   sel = (sel + d + view.length) % view.length;
+  if (sel >= rendered) appendMore(sel + PAGE);
   var items = $("list").querySelectorAll(".ch");
   items.forEach(function(el, i){ el.classList.toggle("sel", i===sel); });
   scrollSel();
@@ -675,7 +693,7 @@ $("btnFull").onclick = function(){ setFull(!isFull()); };
 function applyFit(){ video.classList.toggle("fill", state.fit === "fill"); }
 function resetPageZoom(){
   var m = document.querySelector('meta[name="viewport"]'), orig = m.getAttribute("content");
-  m.setAttribute("content", orig + ", maximum-scale=1");
+  m.setAttribute("content", "width=device-width, initial-scale=1.0001, maximum-scale=1, user-scalable=no, viewport-fit=cover");
   setTimeout(function(){ m.setAttribute("content", orig); }, 300);
 }
 function toggleFit(){
@@ -684,6 +702,7 @@ function toggleFit(){
   toast(state.fit === "fill" ? "تعبئة الشاشة" : "الصورة كاملة");
 }
 $("btnFit").onclick = toggleFit;
+resetPageZoom();
 applyFit();
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
 $("btnHelp").onclick = function(){ $("dlgHelp").showModal(); };
@@ -1015,13 +1034,25 @@ var HKEY = "tvweb.health";
 var health = (function(){ try{ return JSON.parse(localStorage.getItem(HKEY)) || {}; }catch(e){ return {}; } })();
 function saveHealth(){ try{ localStorage.setItem(HKEY, JSON.stringify(health)); }catch(e){} }
 var nativeHls = !!video.canPlayType("application/vnd.apple.mpegurl");
+// فحص بالمشغّل المدمج: مشغّل واحد مشترك وقناة واحدة في كل مرة، لأن الآيفون يضيق بمشغّلات كثيرة
+var nq = [], nbusy = false, nv = null;
 function probeNative(url, fin){
   if (!nativeHls) return fin(false);
-  var v = document.createElement("video");
-  v.muted = true; v.preload = "metadata"; v.playsInline = true;
-  var end = function(ok){ v.onloadedmetadata = v.onerror = null; v.removeAttribute("src"); v.load(); fin(ok); };
-  v.onloadedmetadata = function(){ end(true); }; v.onerror = function(){ end(false); };
-  v.src = url;
+  nq.push([url, fin]); pumpNative();
+}
+function pumpNative(){
+  if (nbusy || !nq.length) return;
+  nbusy = true;
+  var job = nq.shift(), done = false, t;
+  if (!nv){ nv = document.createElement("video"); nv.muted = true; nv.preload = "metadata"; nv.playsInline = true; }
+  var end = function(ok){
+    if (done) return; done = true; clearTimeout(t);
+    nv.onloadedmetadata = nv.onerror = null; nv.removeAttribute("src"); nv.load();
+    nbusy = false; job[1](ok); setTimeout(pumpNative, 30);
+  };
+  nv.onloadedmetadata = function(){ end(true); }; nv.onerror = function(){ end(false); };
+  t = setTimeout(function(){ end(false); }, 8000);
+  nv.src = job[0];
 }
 function probe(c){
   return new Promise(function(res){
@@ -1035,6 +1066,7 @@ function probe(c){
       return r.text().then(function(txt){ fin(/#EXTM3U/i.test(txt)); });
     }, function(){
       if (done) return;
+      clearTimeout(t); // للمشغّل المدمج مهلته الخاصة داخل الطابور
       probeNative(c.url, fin); // الخادم يمنع القراءة من الموقع؛ المشغّل المدمج قد يقدر
     });
   });
@@ -1045,22 +1077,33 @@ function setCheck(text, dead){
   var b = $("doDelDead"); b.hidden = !dead; if (dead) b.textContent = "حذف المعطّلة (" + dead + ")";
 }
 var renderT = null;
-function renderSoon(){ if (!renderT) renderT = setTimeout(function(){ renderT = null; renderList(); }, 400); }
+function healthMark(h){ return h === 1 ? '<span class="hl ok" title="تعمل">●</span>' : h === 0 ? '<span class="hl bad" title="لا تعمل">✕</span>' : h === 2 ? '<span class="hl wait">…</span>' : ''; }
+function refreshMarks(){
+  $("list").querySelectorAll(".ch").forEach(function(b){
+    var c = view[+b.dataset.i]; if (!c) return;
+    var h = health[c.id], old = b.querySelector(".hl");
+    b.classList.toggle("dead", h === 0);
+    if (old) old.remove();
+    var html = healthMark(h); if (html) b.insertAdjacentHTML("beforeend", html);
+  });
+}
+function renderSoon(){ if (!renderT) renderT = setTimeout(function(){ renderT = null; refreshMarks(); }, 700); }
 function checkAll(opts){
   opts = opts || {};
   if (checking || !state.channels.length) return false;
-  var list = opts.ids ? state.channels.filter(function(c){ return opts.ids.indexOf(c.id) >= 0; }) : state.channels.slice();
+  var want = null; if (opts.ids){ want = {}; opts.ids.forEach(function(id){ want[id] = 1; }); }
+  var list = want ? state.channels.filter(function(c){ return want[c.id]; }) : state.channels.slice();
   if (!list.length) return false;
   checking = true;
   var i = 0, inflight = 0, doneN = 0, ok = 0, label = opts.label ? opts.label + ": " : "";
   list.forEach(function(c){ health[c.id] = 2; });
-  renderList(); setCheck(label + "جارٍ فحص 0 من " + list.length + "…");
+  refreshMarks(); setCheck(label + "جارٍ فحص 0 من " + list.length + "…");
   function next(){
     if (i >= list.length || (opts.shouldStop && opts.shouldStop())){ if (!inflight) finish(); return; }
     var c = list[i++]; inflight++;
     probe(c).then(function(good){
       inflight--; health[c.id] = good ? 1 : 0; if (good) ok++; doneN++;
-      renderSoon(); if (doneN % 10 === 0) saveHealth();
+      renderSoon(); if (doneN % 50 === 0) saveHealth();
       setCheck(label + "جارٍ فحص " + doneN + " من " + list.length + "… تعمل حتى الآن: " + ok);
       next();
     });
@@ -1087,11 +1130,12 @@ function deleteDead(){
   setCheck("حُذفت " + ids.length + " قناة لا تعمل. بقي " + state.channels.length + " قناة.", 0);
 }
 function removeIds(ids){
-  state.channels = state.channels.filter(function(c){ return ids.indexOf(c.id) < 0; });
-  state.favs = state.favs.filter(function(id){ return ids.indexOf(id) < 0; });
-  if (current && ids.indexOf(current.id) >= 0){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
+  var gone = {}; ids.forEach(function(id){ gone[id] = 1; });
+  state.channels = state.channels.filter(function(c){ return !gone[c.id]; });
+  state.favs = state.favs.filter(function(id){ return !gone[id]; });
+  if (current && gone[current.id]){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
   ids.forEach(function(id){ delete health[id]; }); saveHealth();
-  save(); renderGroups(); renderList();
+  save(); renderGroups(); renderList(true);
 }
 /* ---------------- القوائم العامة ---------------- */
 var PUBLIC = [
