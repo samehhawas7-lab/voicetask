@@ -193,6 +193,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <p class="hint">قنوات مجانية تبثّها جهاتها الرسمية على الإنترنت من خوادمها. قد يتغيّر رابط أيّ قناة أو تُقيَّد في بعض الدول.</p>
       <p class="hint" id="readyList" style="color:var(--text)"></p>
       <div class="row"><button type="button" class="btn primary" id="doReady">إضافة القنوات الأجنبية</button></div>
+      <p class="hint" style="margin-top:16px">قنوات أفلام مجانية من مالكيها (أمريكا وبريطانيا). غالباً تعمل داخل بلدها فقط، فقد لا تعمل عندك.</p>
+      <p class="hint" id="moviesList" style="color:var(--text)"></p>
+      <div class="row"><button type="button" class="btn primary" id="doMovies">إضافة قنوات الأفلام</button></div>
     </div>
     <div data-pane="epg" hidden>
       <p class="hint">دليل البرامج بصيغة XMLTV (‎.xml‎ أو ‎.xml.gz‎). إن كانت قائمة M3U تحتوي رابط الدليل (url-tvg) يُحمَّل تلقائياً. تُربط القنوات بالدليل عبر tvg-id أو بالاسم.</p>
@@ -285,6 +288,14 @@ var FOREIGN = [
   ["TRT World", "https://tv-trtworld.medya.trt.com.tr/master.m3u8", "TRTWorld.tr@SD"],
   ["Bloomberg TV Europe", "https://bloomberg.com/media-manifest/streams/eu.m3u8", "BloombergTV.us@Europe"],
   ["Bloomberg TV US", "https://bloomberg.com/media-manifest/streams/us.m3u8", "BloombergTV.us@US"]
+];
+// قنوات أفلام مجانية مدعومة بالإعلانات من مالكيها (قد تكون محصورة جغرافياً)
+var MOVIES_GROUP = "أفلام";
+var MOVIES = [
+  ["GREAT! movies", "https://amg01753-narrativeuk-amg01753c3-lg-gb-1833.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatmovies-lggb/playlist.m3u8", "GREATmovies.uk@UK"],
+  ["GREAT! romance", "https://amg01753-narrativeuk-amg01753c2-lg-gb-1832.playouts.now.amagi.tv/playlist/amg01753-narrativeuk-greatchristmas-lggb/playlist.m3u8", "GREATromance.uk@UK"],
+  ["Hallmark Movies & More", "https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709", "HallmarkMoviesMore.us@SD"],
+  ["Scares by Shudder", "https://d3pxo1qcgzxtxs.cloudfront.net/10005/99951349/hls/playlist.m3u8?ads.xumo_channelId=99951349", "ScaresbyShudder.us@SD"]
 ];
 
 /* ---------------- الحالة ---------------- */
@@ -664,13 +675,16 @@ $("doExport").onclick = function(){
   a.href = URL.createObjectURL(new Blob([txt], {type:"audio/x-mpegurl"}));
   a.download = "channels.m3u"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 };
-$("readyList").textContent = FOREIGN.map(function(f){ return f[0]; }).join(" · ");
-$("doReady").onclick = function(){
-  var l = FOREIGN.map(function(f){ return withId({name:f[0], url:f[1], tvgId:f[2], group:FOREIGN_GROUP}); });
-  var n = addChannels(l);
-  setStatus(n ? "أُضيفت " + n + " قناة إلى مجموعة «" + FOREIGN_GROUP + "»." : "القنوات الأجنبية موجودة مسبقاً.");
-  if (n){ setGroup(FOREIGN_GROUP); if (state.epgUrl) loadEpgUrl(state.epgUrl, true); }
-};
+function readyPack(listId, btnId, arr, group){
+  $(listId).textContent = arr.map(function(f){ return f[0]; }).join(" · ");
+  $(btnId).onclick = function(){
+    var n = addChannels(arr.map(function(f){ return withId({name:f[0], url:f[1], tvgId:f[2], group:group}); }));
+    setStatus(n ? "أُضيفت " + n + " قناة إلى مجموعة «" + group + "»." : "قنوات «" + group + "» موجودة مسبقاً.");
+    if (n){ setGroup(group); if (state.epgUrl) loadEpgUrl(state.epgUrl, true); }
+  };
+}
+readyPack("readyList", "doReady", FOREIGN, FOREIGN_GROUP);
+readyPack("moviesList", "doMovies", MOVIES, MOVIES_GROUP);
 $("doDemo").onclick = function(){ var n = addChannels(DEMO.map(withId)); setStatus(n ? "أُعيدت القنوات التجريبية." : "القنوات التجريبية موجودة."); updateManage(); };
 $("doDelCur").onclick = function(){
   if (!current) return setStatus("لا توجد قناة قيد التشغيل.", true);
