@@ -94,6 +94,33 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:6px 0 4px}
 kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;font-family:inherit;font-size:13px;white-space:nowrap}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 18px;z-index:20;transition:opacity .3s}
+/* ---------- دليل البرامج ---------- */
+.gp .now{color:var(--text);opacity:.85}
+.pg{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
+.pg i{display:block;height:100%;background:var(--accent)}
+.osd{max-width:min(70%,620px)}
+.osd .ep{font-size:14px;margin-top:6px;line-height:1.6}
+.osd .ep span{color:var(--muted)}
+.osd .pg{width:220px}
+#dlgGuide{width:min(760px,96vw)}
+.gh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.gh .thumb{width:48px;height:48px}
+.gh .gt{flex:1;min-width:0}
+.gh .gt b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh .gt span{font-size:13px;color:var(--muted)}
+.plist{max-height:min(60vh,520px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;outline:none}
+.plist:focus-visible{border-color:var(--accent)}
+.day{position:sticky;top:0;background:var(--panel2);font-size:13px;color:var(--muted);padding:6px 12px;border-bottom:1px solid var(--line)}
+.pr{display:flex;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.pr:last-child{border-bottom:0}
+.pr .tm{width:150px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.pr .pt{font-size:15px}
+.pr .pd{font-size:13px;color:var(--muted);margin-top:3px;line-height:1.6}
+.pr.past{opacity:.45}
+.pr.now{background:var(--accent-soft)}
+.pr.now .tm{color:var(--accent)}
+.pr .pg{max-width:220px}
+.badge{display:inline-block;background:var(--accent);color:#fff;border-radius:6px;font-size:11px;padding:0 6px;margin-inline-start:6px;vertical-align:middle}
 @media (max-width:820px){
   .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .stage{order:-1;aspect-ratio:16/9;height:auto}
@@ -126,6 +153,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <div class="title" id="barTitle"></div>
       <button class="iconbtn" id="btnPrev" title="القناة السابقة">▲</button>
       <button class="iconbtn" id="btnNext" title="القناة التالية">▼</button>
+      <button class="iconbtn" id="btnGuide" title="دليل البرامج">📅</button>
       <button class="iconbtn" id="btnFav" title="مفضّلة">☆</button>
       <button class="iconbtn" id="btnList" title="القائمة">☰</button>
       <button class="iconbtn" id="btnFull" title="ملء الشاشة">⛶</button>
@@ -141,6 +169,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <button type="button" class="chip on" data-tab="url">رابط قائمة</button>
       <button type="button" class="chip" data-tab="file">ملف</button>
       <button type="button" class="chip" data-tab="one">قناة واحدة</button>
+      <button type="button" class="chip" data-tab="epg">دليل البرامج</button>
       <button type="button" class="chip" data-tab="manage">إدارة</button>
     </div>
     <div data-pane="url">
@@ -159,6 +188,14 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <label class="field"><span>رابط الشعار (اختياري)</span><input id="inLogo" type="url"></label>
       <div class="row"><button type="button" class="btn primary" id="doOne">إضافة</button></div>
     </div>
+    <div data-pane="epg" hidden>
+      <p class="hint">دليل البرامج بصيغة XMLTV (‎.xml‎ أو ‎.xml.gz‎). إن كانت قائمة M3U تحتوي رابط الدليل (url-tvg) يُحمَّل تلقائياً. تُربط القنوات بالدليل عبر tvg-id أو بالاسم.</p>
+      <label class="field"><span>رابط دليل XMLTV</span><input id="inEpgUrl" type="url" placeholder="https://example.com/guide.xml.gz"></label>
+      <div class="row"><button type="button" class="btn primary" id="doEpgUrl">تحميل الدليل</button></div>
+      <label class="field" style="margin-top:12px"><span>أو اختر ملف الدليل</span><input id="inEpgFile" type="file" accept=".xml,.gz,application/xml,text/xml,application/gzip"></label>
+      <div class="row"><button type="button" class="btn" id="doEpgFile">إضافة من الملف</button><button type="button" class="btn danger" id="doEpgClear">حذف الدليل</button></div>
+      <p class="hint" id="epgInfo" style="margin-top:12px"></p>
+    </div>
     <div data-pane="manage" hidden>
       <p class="hint" id="manageInfo"></p>
       <div class="row">
@@ -170,6 +207,22 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
     </div>
     <div class="status" id="addStatus"></div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="close">إغلاق</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgGuide">
+  <form class="dlg" method="dialog">
+    <div class="gh">
+      <button type="button" class="iconbtn" id="gPrev" title="القناة السابقة">▶</button>
+      <div class="thumb" id="gThumb"></div>
+      <div class="gt"><b id="gName"></b><span id="gSub"></span></div>
+      <button type="button" class="iconbtn" id="gNext" title="القناة التالية">◀</button>
+    </div>
+    <div class="plist" id="gList" tabindex="0"></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px">
+      <button type="button" class="btn primary" id="gWatch">شاهد هذه القناة</button>
+      <button class="btn" value="close">إغلاق</button>
+    </div>
   </form>
 </dialog>
 
@@ -187,6 +240,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <kbd>M</kbd><span>كتم الصوت</span>
       <kbd>S</kbd><span>إضافة/إزالة من المفضّلة</span>
       <kbd>L</kbd><span>آخر قناة شوهدت</span>
+      <kbd>G / Guide</kbd><span>دليل البرامج للقناة المحدّدة (◀ ▶ لتغيير القناة)</span>
+      <kbd>I</kbd><span>معلومات البرنامج الحالي والتالي</span>
     </div>
     <p class="hint" style="margin-top:12px">ملاحظة: الصفحة تعمل على https، لذا لا تُشغَّل الروابط التي تبدأ بـ http بسبب قيود المتصفّح، وبعض القنوات تمنع التشغيل من مواقع أخرى (CORS).</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" value="close">حسناً</button></div>
@@ -215,7 +270,7 @@ function load(){
   return {channels:DEMO.map(withId), favs:[], last:null, prev:null, group:ALL, volume:1, muted:false};
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ toast("تعذّر الحفظ: مساحة التخزين ممتلئة"); } }
-function withId(c){ return {id: c.id || hash(c.url + "|" + c.name), name:c.name, url:c.url, group:c.group||"", logo:c.logo||""}; }
+function withId(c){ return {id: c.id || hash(c.url + "|" + c.name), name:c.name, url:c.url, group:c.group||"", logo:c.logo||"", tvgId:c.tvgId||""}; }
 function hash(s){ var h=5381; for (var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return "c"+(h>>>0).toString(36); }
 
 var view = [];          // القنوات المعروضة حالياً بعد التصفية
@@ -226,13 +281,17 @@ var hls = null, hlsLoading = null;
 /* ---------------- M3U ---------------- */
 function parseM3U(text){
   var lines = text.replace(/\r/g,"").split("\n"), out = [], info = null;
+  out.epgUrl = "";
   for (var i=0;i<lines.length;i++){
     var ln = lines[i].trim();
     if (!ln) continue;
-    if (/^#EXTINF/i.test(ln)){
+    if (/^#EXTM3U/i.test(ln)){
+      var eu = (attr(ln,"url-tvg") || attr(ln,"x-tvg-url")).split(",")[0].trim();
+      if (/^https?:\/\//i.test(eu)) out.epgUrl = eu;
+    } else if (/^#EXTINF/i.test(ln)){
       var comma = findTitleComma(ln);
       var attrs = ln.slice(0, comma), name = ln.slice(comma+1).trim();
-      info = {name:name || attr(attrs,"tvg-name") || "قناة", group:attr(attrs,"group-title"), logo:attr(attrs,"tvg-logo")};
+      info = {name:name || attr(attrs,"tvg-name") || "قناة", group:attr(attrs,"group-title"), logo:attr(attrs,"tvg-logo"), tvgId:attr(attrs,"tvg-id")};
     } else if (/^#EXTGRP:/i.test(ln)){
       if (info) info.group = ln.slice(8).trim();
     } else if (ln.charAt(0) !== "#"){
@@ -312,7 +371,7 @@ function renderList(){
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '');
     b.querySelector(".nm").textContent = c.name;
-    b.querySelector(".gp").textContent = c.group || "";
+    fillNow(b.querySelector(".gp"), c);
     if (c.logo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
     b.onclick = function(){ sel = i; play(c); };
     frag.appendChild(b);
@@ -419,8 +478,15 @@ function showOsd(){
   o.innerHTML = '<div class="big">'+numberOf(current)+'</div><div><div class="t"></div><div class="s"></div></div>';
   o.querySelector(".t").textContent = current.name;
   o.querySelector(".s").textContent = current.group || "";
+  var nn = nowNext(current);
+  if (nn.now || nn.next){
+    var ep = document.createElement("div"); ep.className = "ep";
+    if (nn.now) ep.appendChild(epLine("الآن", nn.now, true));
+    if (nn.next) ep.appendChild(epLine("التالي", nn.next, false));
+    o.lastChild.appendChild(ep);
+  }
   o.classList.remove("hide"); clearTimeout(osdT);
-  osdT = setTimeout(function(){ o.classList.add("hide"); }, 3500);
+  osdT = setTimeout(function(){ o.classList.add("hide"); }, nn.now ? 5000 : 3500);
 }
 function updateBar(){
   $("barTitle").textContent = current ? numberOf(current) + " · " + current.name : "";
@@ -500,7 +566,8 @@ document.addEventListener("keydown", function(e){
   else if (k === "m" || k === "M"){ video.muted = !video.muted; toast(video.muted ? "كتم الصوت" : "الصوت يعمل"); }
   else if (k === "s" || k === "S"){ toggleFav(); }
   else if (k === "l" || k === "L"){ var p = byId(state.prev); if (p) play(p); }
-  else if (k === "i" || k === "I"){ showOsd(); }
+  else if (k === "i" || k === "I" || k === "Info"){ showOsd(); }
+  else if (k === "g" || k === "G" || k === "Guide"){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); }
 });
 $("q").addEventListener("input", function(){ sel = 0; renderList(); });
 
@@ -508,6 +575,7 @@ $("q").addEventListener("input", function(){ sel = 0; renderList(); });
 $("btnPrev").onclick = function(){ zap(-1); };
 $("btnNext").onclick = function(){ zap(1); };
 $("btnFav").onclick = toggleFav;
+$("btnGuide").onclick = function(){ openGuide(current || view[sel]); };
 $("btnFull").onclick = function(){ setFull(!isFull()); };
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
 $("btnHelp").onclick = function(){ $("dlgHelp").showModal(); };
@@ -532,7 +600,7 @@ $("doUrl").onclick = function(){
   if (!/^https?:\/\//i.test(u)) return setStatus("اكتب رابطاً يبدأ بـ https://", true);
   setStatus("جارٍ التحميل…");
   fetch(u).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
-    if (isPlaylistOfChannels(txt)){ var l = parseM3U(txt); report(addChannels(l), l.length); }
+    if (isPlaylistOfChannels(txt)){ var l = parseM3U(txt); report(addChannels(l), l.length); afterImport(l); }
     else if (/#EXTM3U/i.test(txt)){ // رابط بثّ مباشر وليس قائمة قنوات
       var n = addChannels([withId({name: u.split("/").slice(-2,-1)[0] || "قناة", url:u})]);
       setStatus(n ? "هذا رابط بثّ مباشر، فأُضيف كقناة واحدة." : "القناة موجودة مسبقاً.");
@@ -543,7 +611,7 @@ $("doUrl").onclick = function(){
 };
 $("doFile").onclick = function(){
   var f = $("inFile").files[0], pasted = $("inPaste").value;
-  var go = function(txt){ var l = parseM3U(txt); report(addChannels(l), l.length); };
+  var go = function(txt){ var l = parseM3U(txt); report(addChannels(l), l.length); afterImport(l); };
   if (f){ var r = new FileReader(); r.onload = function(){ go(String(r.result)); }; r.readAsText(f); }
   else if (pasted.trim()) go(pasted);
   else setStatus("اختر ملفاً أو الصق محتوى القائمة.", true);
@@ -556,10 +624,14 @@ $("doOne").onclick = function(){
   if (addChannels([c])){ setStatus("أُضيفت القناة رقم " + state.channels.length + "."); $("inName").value = $("inUrl").value = ""; }
   else setStatus("هذا الرابط موجود مسبقاً.", true);
 };
-function updateManage(){ $("manageInfo").textContent = "لديك " + state.channels.length + " قناة، منها " + state.favs.length + " في المفضّلة."; }
+function updateManage(){
+  $("manageInfo").textContent = "لديك " + state.channels.length + " قناة، منها " + state.favs.length + " في المفضّلة.";
+  $("inEpgUrl").value = state.epgUrl || "";
+  $("epgInfo").textContent = epgSummary();
+}
 $("doExport").onclick = function(){
-  var txt = "#EXTM3U\n" + state.channels.map(function(c){
-    return '#EXTINF:-1 tvg-logo="'+c.logo+'" group-title="'+c.group+'",'+c.name+"\n"+c.url;
+  var txt = "#EXTM3U" + (state.epgUrl ? ' url-tvg="'+state.epgUrl+'"' : "") + "\n" + state.channels.map(function(c){
+    return '#EXTINF:-1' + (c.tvgId ? ' tvg-id="'+c.tvgId+'"' : "") + ' tvg-logo="'+c.logo+'" group-title="'+c.group+'",'+c.name+"\n"+c.url;
   }).join("\n") + "\n";
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], {type:"audio/x-mpegurl"}));
@@ -581,6 +653,244 @@ $("doClear").onclick = function(){
   setStatus("حُذفت كل القنوات.");
 };
 
+
+/* ---------------- دليل البرامج (XMLTV) ---------------- */
+var EPGKEY = "tvweb.epg", EPG_MAX_AGE = 12*3600e3;
+var epg = loadEpg();
+function emptyEpg(){ return {fetched:0, src:"", chans:{}, names:{}}; }
+function loadEpg(){ try{ var e = JSON.parse(localStorage.getItem(EPGKEY)); if (e && e.chans) return e; }catch(x){} return emptyEpg(); }
+function saveEpg(){
+  try{ localStorage.setItem(EPGKEY, JSON.stringify(epg)); }
+  catch(x){ try{ localStorage.removeItem(EPGKEY); }catch(y){} toast("الدليل كبير على ذاكرة الجهاز: سيُستخدم حتى إغلاق الصفحة فقط"); }
+}
+function hasEpg(){ for (var k in epg.chans) return true; return false; }
+function norm(s){ return String(s||"").toLowerCase().replace(/\b(hd|fhd|sd|uhd|4k)\b/g,"").replace(/[^\p{L}\p{N}]/gu,""); }
+function xmltvTime(s){
+  var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/.exec(s||"");
+  if (!m) return 0;
+  var t = Date.UTC(+m[1], m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0));
+  if (m[7]){ var sg = m[7].charAt(0)==="-" ? -1 : 1; t -= sg*((+m[7].slice(1,3))*60 + (+m[7].slice(3,5)))*60000; }
+  return t;
+}
+function xmlText(s){
+  return String(s||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]+>/g,"")
+    .replace(/&#x([0-9a-f]+);/gi, function(_,h){ return String.fromCodePoint(parseInt(h,16)); })
+    .replace(/&#(\d+);/g, function(_,d){ return String.fromCodePoint(+d); })
+    .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").trim();
+}
+function pickLang(block, tag){ // يفضّل النص العربي إن وُجد
+  var re = new RegExp("<"+tag+"\\b([^>]*)>([\\s\\S]*?)</"+tag+">","gi"), m, first = "";
+  while ((m = re.exec(block))){ var v = xmlText(m[2]); if (!first) first = v; if (/lang="ar/i.test(m[1]) && v) return v; }
+  return first;
+}
+function parseXMLTV(text){
+  // نحتفظ فقط ببرامج قنواتنا، من قبل ساعتين إلى بعد يومين، حتى يبقى الحجم صغيراً
+  var wantId = {}, wantName = {};
+  state.channels.forEach(function(c){ if (c.tvgId){ wantId[c.tvgId] = 1; wantName[norm(c.tvgId)] = 1; } wantName[norm(c.name)] = 1; });
+  var keep = {}, names = {}, m;
+  var reCh = /<channel\b[^>]*\bid="([^"]*)"[^>]*>([\s\S]*?)<\/channel>/gi;
+  while ((m = reCh.exec(text))){
+    var id = xmlText(m[1]), dns = [], r2 = /<display-name\b[^>]*>([\s\S]*?)<\/display-name>/gi, d;
+    while ((d = r2.exec(m[2]))) dns.push(norm(xmlText(d[1])));
+    dns.push(norm(id));
+    if (wantId[id] || dns.some(function(n){ return n && wantName[n]; })){
+      keep[id] = 1; dns.forEach(function(n){ if (n && wantName[n] && !names[n]) names[n] = id; });
+    }
+  }
+  var now = Date.now(), from = now - 2*3600e3, to = now + 48*3600e3, chans = {}, count = 0, total = 0;
+  var reP = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/gi;
+  while ((m = reP.exec(text))){
+    total++;
+    var a = m[1], ch = xmlText((/\bchannel="([^"]*)"/.exec(a)||[])[1]);
+    if (!keep[ch]){
+      if (wantId[ch] || wantName[norm(ch)]){ keep[ch] = 1; if (!names[norm(ch)]) names[norm(ch)] = ch; } else continue;
+    }
+    var st = xmltvTime((/\bstart="([^"]*)"/.exec(a)||[])[1]), en = xmltvTime((/\bstop="([^"]*)"/.exec(a)||[])[1]);
+    if (!st || (en && en < from) || st > to) continue;
+    var desc = pickLang(m[2], "desc");
+    (chans[ch] = chans[ch] || []).push([st, en, pickLang(m[2], "title") || "—", desc.length > 280 ? desc.slice(0,277)+"…" : desc]);
+    count++;
+  }
+  for (var k in chans){
+    var l = chans[k].sort(function(x,y){ return x[0]-y[0]; });
+    for (var i=0;i<l.length;i++) if (!l[i][1]) l[i][1] = l[i+1] ? l[i+1][0] : l[i][0] + 3600e3; // برنامج بلا وقت نهاية
+  }
+  return {chans:chans, names:names, count:count, total:total};
+}
+function epgListFor(c){
+  if (!c) return null;
+  if (c.tvgId && epg.chans[c.tvgId]) return epg.chans[c.tvgId];
+  var id = (c.tvgId && epg.names[norm(c.tvgId)]) || epg.names[norm(c.name)];
+  return id ? epg.chans[id] || null : null;
+}
+function nowNext(c){
+  var l = epgListFor(c), t = Date.now(), r = {now:null, next:null};
+  if (!l) return r;
+  for (var i=0;i<l.length;i++){
+    if (l[i][0] <= t && t < l[i][1]){ r.now = l[i]; r.next = l[i+1] || null; break; }
+    if (l[i][0] > t){ r.next = l[i]; break; }
+  }
+  return r;
+}
+function hm(t){ return new Date(t).toLocaleTimeString("ar-u-nu-latn", {hour:"numeric", minute:"2-digit"}); }
+function pct(p){ return Math.max(0, Math.min(100, (Date.now()-p[0]) / (p[1]-p[0]) * 100)); }
+function progBar(p){ var d = document.createElement("div"); d.className = "pg"; d.innerHTML = '<i style="width:'+pct(p).toFixed(1)+'%"></i>'; return d; }
+function fillNow(el, c){
+  var n = nowNext(c).now;
+  el.textContent = "";
+  if (!n){ el.textContent = c.group || ""; return; }
+  var s = document.createElement("span"); s.className = "now"; s.textContent = n[2];
+  el.appendChild(s); el.appendChild(document.createTextNode("  " + hm(n[0]) + "–" + hm(n[1])));
+  el.parentNode.appendChild(progBar(n));
+}
+function epLine(label, p, withBar){
+  var d = document.createElement("div");
+  var sp = document.createElement("span"); sp.textContent = label + " · " + hm(p[0]) + "  ";
+  d.appendChild(sp); d.appendChild(document.createTextNode(p[2]));
+  if (withBar) d.appendChild(progBar(p));
+  return d;
+}
+function refreshNow(){ // تحديث «الآن» وأشرطة التقدّم كل دقيقة دون إعادة بناء القائمة
+  if (!hasEpg()) return;
+  $("list").querySelectorAll(".ch").forEach(function(b){
+    var c = view[+b.dataset.i]; if (!c) return;
+    var meta = b.querySelector(".meta"), old = meta.querySelector(".pg"); if (old) old.remove();
+    fillNow(meta.querySelector(".gp"), c);
+  });
+  if ($("dlgGuide").open) renderGuide(false);
+}
+setInterval(refreshNow, 60e3);
+
+function bytesToText(buf){
+  var b = new Uint8Array(buf);
+  if (b[0] === 0x1f && b[1] === 0x8b){
+    if (!window.DecompressionStream) return Promise.reject(new Error("gz"));
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  }
+  return Promise.resolve(new TextDecoder().decode(b));
+}
+function applyEpg(text, src){
+  if (!/<tv[\s>]/i.test(text)) throw new Error("notxmltv");
+  var r = parseXMLTV(text);
+  epg = {fetched:Date.now(), src:src, chans:r.chans, names:r.names};
+  saveEpg(); renderList(); showOsd();
+  return r;
+}
+function matchedCount(){ return state.channels.filter(function(c){ return epgListFor(c); }).length; }
+function epgSummary(){
+  if (!hasEpg()) return state.epgUrl ? "الدليل غير محمَّل بعد." : "لا يوجد دليل برامج.";
+  return "الدليل يغطّي " + matchedCount() + " من " + state.channels.length + " قناة · آخر تحديث " +
+    new Date(epg.fetched).toLocaleString("ar-u-nu-latn", {weekday:"short", hour:"2-digit", minute:"2-digit"}) + ".";
+}
+function epgResult(r){
+  if (!r.total) return setStatus("الملف لا يحتوي برامج.", true);
+  var n = matchedCount();
+  setStatus(n ? "تمّ تحميل الدليل: " + n + " قناة لها برامج." :
+    "حُمّل الدليل لكن لم تُطابق أيّ قناة. تأكّد أن tvg-id في قائمة القنوات يطابق معرّفات الدليل.", !n);
+  $("epgInfo").textContent = epgSummary();
+}
+function epgError(e){
+  setStatus(e && e.message === "notxmltv" ? "الملف ليس دليلاً بصيغة XMLTV." :
+    e && e.message === "gz" ? "هذا المتصفّح لا يفكّ الملفات المضغوطة ‎.gz‎ — استخدم ملف ‎.xml‎." :
+    "تعذّر تحميل الدليل. قد يمنع الموقع التحميل من متصفّح (CORS) — نزّل الملف واختره من الجهاز.", true);
+}
+var epgBusy = false;
+function loadEpgUrl(u, quiet){
+  if (epgBusy) return Promise.resolve();
+  epgBusy = true;
+  if (!quiet) setStatus("جارٍ تحميل الدليل…");
+  return fetch(u).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(bytesToText).then(function(t){ var r = applyEpg(t, u); if (!quiet) epgResult(r); })
+    .catch(function(e){ if (!quiet) epgError(e); })
+    .then(function(){ epgBusy = false; });
+}
+function afterImport(l){
+  if (l.epgUrl && l.epgUrl !== state.epgUrl){ state.epgUrl = l.epgUrl; save(); $("inEpgUrl").value = l.epgUrl; }
+  if (!state.epgUrl) return;
+  var msg = $("addStatus").textContent, before = epg.fetched;
+  setStatus(msg + " جارٍ تحميل دليل البرامج…");
+  loadEpgUrl(state.epgUrl, true).then(function(){ // نعيد التحميل لتشمل القنوات الجديدة
+    setStatus(msg + (epg.fetched !== before ? " وحُمّل دليل البرامج (" + matchedCount() + " قناة)." : " تعذّر تحميل دليل البرامج من رابطه — يمكنك إضافته من تبويب «دليل البرامج»."));
+    $("epgInfo").textContent = epgSummary();
+  });
+}
+$("doEpgUrl").onclick = function(){
+  var u = $("inEpgUrl").value.trim();
+  if (!/^https?:\/\//i.test(u)) return setStatus("اكتب رابطاً يبدأ بـ https://", true);
+  state.epgUrl = u; save(); loadEpgUrl(u, false);
+};
+$("doEpgFile").onclick = function(){
+  var f = $("inEpgFile").files[0];
+  if (!f) return setStatus("اختر ملف الدليل أولاً.", true);
+  setStatus("جارٍ قراءة الدليل…");
+  f.arrayBuffer().then(bytesToText).then(function(t){ epgResult(applyEpg(t, "file:" + f.name)); }).catch(epgError);
+};
+$("doEpgClear").onclick = function(){
+  epg = emptyEpg(); state.epgUrl = ""; save();
+  try{ localStorage.removeItem(EPGKEY); }catch(x){}
+  $("inEpgUrl").value = ""; renderList(); $("epgInfo").textContent = epgSummary(); setStatus("حُذف دليل البرامج.");
+};
+
+/* ---------------- نافذة الدليل ---------------- */
+var guideCh = null;
+function openGuide(c){
+  if (!c) return toast("اختر قناة أولاً");
+  guideCh = c; renderGuide(true);
+  if (!$("dlgGuide").open) $("dlgGuide").showModal();
+  $("gList").focus();
+}
+function guideList(){ return view.indexOf(guideCh) >= 0 ? view : state.channels; }
+function guideStep(d){ var l = guideList(), i = l.indexOf(guideCh); if (l.length){ guideCh = l[(i + d + l.length) % l.length]; renderGuide(true); } }
+function dayLabel(t){
+  var d = new Date(t), a = new Date(); a.setHours(0,0,0,0);
+  var diff = Math.round((new Date(d).setHours(0,0,0,0) - a) / 864e5);
+  var name = d.toLocaleDateString("ar-u-nu-latn", {weekday:"long", day:"numeric", month:"long"});
+  return diff === 0 ? "اليوم · " + name : diff === 1 ? "غداً · " + name : diff === -1 ? "أمس · " + name : name;
+}
+function renderGuide(scroll){
+  var c = guideCh, th = $("gThumb");
+  $("gName").textContent = numberOf(c) + " · " + c.name;
+  $("gSub").textContent = c.group || "";
+  th.textContent = "";
+  if (c.logo){ var im = document.createElement("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = c.logo; im.onerror = function(){ th.textContent = initials(c.name); }; th.appendChild(im); }
+  else th.textContent = initials(c.name);
+  var box = $("gList"), l = epgListFor(c), t = Date.now(), lastDay = "", nowEl = null, st = box.scrollTop;
+  box.innerHTML = "";
+  if (!l || !l.length){
+    var e = document.createElement("div"); e.className = "empty";
+    e.innerHTML = hasEpg() ? "لا توجد برامج لهذه القناة في الدليل." : "لا يوجد دليل برامج بعد.<br>أضفه من ＋ ثم «دليل البرامج».";
+    box.appendChild(e); return;
+  }
+  l.forEach(function(p){
+    var dl = dayLabel(p[0]);
+    if (dl !== lastDay){ lastDay = dl; var h = document.createElement("div"); h.className = "day"; h.textContent = dl; box.appendChild(h); }
+    var r = document.createElement("div"), isNow = p[0] <= t && t < p[1];
+    r.className = "pr" + (p[1] <= t ? " past" : isNow ? " now" : "");
+    r.innerHTML = '<div class="tm"></div><div><div class="pt"></div>' + (p[3] ? '<div class="pd"></div>' : '') + '</div>';
+    r.querySelector(".tm").textContent = hm(p[0]) + " – " + hm(p[1]);
+    r.querySelector(".pt").textContent = p[2];
+    if (isNow){ var b = document.createElement("span"); b.className = "badge"; b.textContent = "الآن"; r.querySelector(".pt").appendChild(b); r.lastChild.appendChild(progBar(p)); nowEl = r; }
+    if (p[3]) r.querySelector(".pd").textContent = p[3];
+    box.appendChild(r);
+  });
+  if (scroll){ var target = nowEl || box.querySelector(".pr:not(.past)"); box.scrollTop = target ? target.offsetTop - 40 : 0; }
+  else box.scrollTop = st;
+}
+$("gPrev").onclick = function(){ guideStep(-1); };
+$("gNext").onclick = function(){ guideStep(1); };
+$("gWatch").onclick = function(){ var c = guideCh; $("dlgGuide").close(); if (view.indexOf(c) >= 0) sel = view.indexOf(c); play(c); };
+$("dlgGuide").addEventListener("keydown", function(e){
+  var k = e.key, code = e.keyCode, box = $("gList");
+  if (k === "ArrowLeft"){ guideStep(1); e.preventDefault(); }          // الاتجاه معكوس في الواجهة العربية
+  else if (k === "ArrowRight"){ guideStep(-1); e.preventDefault(); }
+  else if (k === "ArrowDown" && e.target === box){ box.scrollBy(0, 80); e.preventDefault(); }
+  else if (k === "ArrowUp" && e.target === box){ box.scrollBy(0, -80); e.preventDefault(); }
+  else if (k === "ChannelUp" || code === 427 || k === "PageUp"){ guideStep(-1); e.preventDefault(); }
+  else if (k === "ChannelDown" || code === 428 || k === "PageDown"){ guideStep(1); e.preventDefault(); }
+  else if (k === "Enter" && e.target === box){ $("gWatch").click(); e.preventDefault(); }
+  else if (k === "g" || k === "G" || k === "Guide" || k === "Backspace" || code === 461 || code === 10009){ $("dlgGuide").close(); e.preventDefault(); }
+});
+
 /* ---------------- رسائل قصيرة ---------------- */
 var toastT;
 function toast(t){
@@ -596,6 +906,7 @@ var startCh = byId(state.last);
 if (startCh){ var vi = view.indexOf(startCh); if (vi>=0) sel = vi; play(startCh); }
 else if (!state.channels.length) setOverlay('<div class="msg"><b>أهلاً بك</b>اضغط ＋ لإضافة قائمة قنوات M3U أو رابط قناة.</div>');
 else setOverlay('<div class="msg"><b>اختر قناة</b>من القائمة، أو اكتب رقمها بالريموت.</div>');
+if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
 </script>
