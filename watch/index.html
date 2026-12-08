@@ -463,7 +463,9 @@ function play(c){
   setOverlay('<div class="spinner"></div>');
   var isHls = /\.m3u8?(\?|#|$)/i.test(c.url) || !/\.(mp4|webm|ogg|mp3|aac)(\?|#|$)/i.test(c.url);
   var hasMSE = !!(window.MediaSource || window.ManagedMediaSource || window.WebKitMediaSource);
-  if (!isHls || !hasMSE){ // ملف عادي، أو جهاز بلا MSE (آيفون) يشغّل HLS بنفسه
+  // أجهزة Apple تشغّل HLS بمشغّلها المدمج، وهو لا يحتاج إذن CORS من خادم القناة
+  var apple = /Apple/.test(navigator.vendor || "") && !!video.canPlayType("application/vnd.apple.mpegurl");
+  if (!isHls || !hasMSE || apple){
     video.src = c.url; tryPlay(); return;
   }
   loadHls().then(function(Hls){
@@ -473,6 +475,10 @@ function play(c){
     hls.on(Hls.Events.ERROR, function(_, d){
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR){ hls.recoverMediaError(); return; }
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR && video.canPlayType("application/vnd.apple.mpegurl")){
+        // محاولة أخيرة بالمشغّل المدمج في المتصفّح (لا يحتاج CORS)
+        hls.destroy(); hls = null; video.src = c.url; tryPlay(); return;
+      }
       showError("تعذّر تشغيل القناة", d.type === Hls.ErrorTypes.NETWORK_ERROR
         ? "الرابط لا يستجيب، أو أن القناة تمنع التشغيل من مواقع أخرى (CORS)." : "صيغة البثّ غير مدعومة.");
     });
@@ -494,7 +500,7 @@ video.addEventListener("playing", function(){ setOverlay(""); });
 video.addEventListener("waiting", function(){ if (current) setOverlay('<div class="spinner"></div>'); });
 video.addEventListener("error", function(){
   if (hls || !current || !video.getAttribute("src")) return;
-  showError("تعذّر تشغيل القناة", "الرابط لا يعمل أو صيغته غير مدعومة في هذا المتصفّح.");
+  showError("تعذّر تشغيل القناة", "الرابط لا يستجيب، أو أن القناة غير متاحة في بلدك أو تمنع التشغيل من مواقع أخرى.");
 });
 function setOverlay(html){ $("overlay").innerHTML = html; }
 function showError(t, d){ setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+'</div>'); }
