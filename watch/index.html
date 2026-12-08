@@ -169,6 +169,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <button type="button" class="chip on" data-tab="url">رابط قائمة</button>
       <button type="button" class="chip" data-tab="file">ملف</button>
       <button type="button" class="chip" data-tab="one">قناة واحدة</button>
+      <button type="button" class="chip" data-tab="ready">قنوات جاهزة</button>
       <button type="button" class="chip" data-tab="epg">دليل البرامج</button>
       <button type="button" class="chip" data-tab="manage">إدارة</button>
     </div>
@@ -187,6 +188,11 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <label class="field"><span>المجموعة (اختياري)</span><input id="inGroup" class="rtl" type="text"></label>
       <label class="field"><span>رابط الشعار (اختياري)</span><input id="inLogo" type="url"></label>
       <div class="row"><button type="button" class="btn primary" id="doOne">إضافة</button></div>
+    </div>
+    <div data-pane="ready" hidden>
+      <p class="hint">قنوات مجانية تبثّها جهاتها الرسمية على الإنترنت من خوادمها. قد يتغيّر رابط أيّ قناة أو تُقيَّد في بعض الدول.</p>
+      <p class="hint" id="readyList" style="color:var(--text)"></p>
+      <div class="row"><button type="button" class="btn primary" id="doReady">إضافة القنوات الأجنبية</button></div>
     </div>
     <div data-pane="epg" hidden>
       <p class="hint">دليل البرامج بصيغة XMLTV (‎.xml‎ أو ‎.xml.gz‎). إن كانت قائمة M3U تحتوي رابط الدليل (url-tvg) يُحمَّل تلقائياً. تُربط القنوات بالدليل عبر tvg-id أو بالاسم.</p>
@@ -259,6 +265,27 @@ var DEMO = [
   {name:"Tears of Steel (تجريبية)", url:"https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8", group:"تجريبية", logo:""}
 ];
 var ALL = "__all", FAV = "__fav";
+// قنوات أجنبية مجانية من خوادم جهاتها الرسمية (tvg-id متوافق مع أدلّة iptv-org/epg)
+var FOREIGN_GROUP = "قنوات أجنبية";
+var FOREIGN = [
+  ["France 24 English", "https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_2300.m3u8", "France24.fr@English"],
+  ["France 24 Français", "https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master_2300.m3u8", "France24.fr@French"],
+  ["France 24 Español", "https://live.france24.com/hls/live/2037220/F24_ES_HI_HLS/master_2300.m3u8", "France24.fr@Spanish"],
+  ["France 24 عربي", "https://live.france24.com/hls/live/2037222/F24_AR_HI_HLS/master_2300.m3u8", "France24.fr@Arabic"],
+  ["DW English", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/master.m3u8", "DW.de@English"],
+  ["DW Español", "https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/master.m3u8", "DW.de@Espanol"],
+  ["DW عربية", "https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/master.m3u8", "DW.de@Arabic"],
+  ["Euronews English", "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8", "EuronewsEnglish.fr@SD"],
+  ["Euronews Français", "https://cdn-euronews.akamaized.net/live/eds/euronews-fr/25026/index.m3u8", "EuronewsFrench.fr@SD"],
+  ["Euronews Deutsch", "https://cdn-euronews.akamaized.net/live/eds/euronews-de/25027/index.m3u8", "EuronewsGerman.fr@SD"],
+  ["Euronews Italiano", "https://cdn-euronews.akamaized.net/live/eds/euronews-it/25085/index.m3u8", "EuronewsItalian.fr@SD"],
+  ["Euronews Español", "https://cdn-euronews.akamaized.net/live/eds/euronews-es/25053/index.m3u8", "EuronewsSpanish.fr@SD"],
+  ["Euronews Português", "https://cdn-euronews.akamaized.net/live/eds/euronews-pt/25040/index.m3u8", "EuronewsPortuguese.fr@SD"],
+  ["NHK World-Japan", "https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8", "NHKWorldJapan.jp@SD"],
+  ["TRT World", "https://tv-trtworld.medya.trt.com.tr/master.m3u8", "TRTWorld.tr@SD"],
+  ["Bloomberg TV Europe", "https://bloomberg.com/media-manifest/streams/eu.m3u8", "BloombergTV.us@Europe"],
+  ["Bloomberg TV US", "https://bloomberg.com/media-manifest/streams/us.m3u8", "BloombergTV.us@US"]
+];
 
 /* ---------------- الحالة ---------------- */
 var state = load();
@@ -636,6 +663,13 @@ $("doExport").onclick = function(){
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], {type:"audio/x-mpegurl"}));
   a.download = "channels.m3u"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+};
+$("readyList").textContent = FOREIGN.map(function(f){ return f[0]; }).join(" · ");
+$("doReady").onclick = function(){
+  var l = FOREIGN.map(function(f){ return withId({name:f[0], url:f[1], tvgId:f[2], group:FOREIGN_GROUP}); });
+  var n = addChannels(l);
+  setStatus(n ? "أُضيفت " + n + " قناة إلى مجموعة «" + FOREIGN_GROUP + "»." : "القنوات الأجنبية موجودة مسبقاً.");
+  if (n){ setGroup(FOREIGN_GROUP); if (state.epgUrl) loadEpgUrl(state.epgUrl, true); }
 };
 $("doDemo").onclick = function(){ var n = addChannels(DEMO.map(withId)); setStatus(n ? "أُعيدت القنوات التجريبية." : "القنوات التجريبية موجودة."); updateManage(); };
 $("doDelCur").onclick = function(){
