@@ -1276,7 +1276,7 @@ if (startCh){ var vi = view.indexOf(startCh); if (vi>=0) sel = vi; play(startCh)
 else if (!state.channels.length) setOverlay('<div class="msg"><b>أهلاً بك</b>اضغط ＋ لإضافة قائمة قنوات M3U أو رابط قناة.</div>');
 else setOverlay('<div class="msg"><b>اختر قناة</b>من القائمة، أو اكتب رقمها بالريموت.</div>');
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
+if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
 </script>
 </body>
