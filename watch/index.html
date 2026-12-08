@@ -312,7 +312,7 @@ function withId(c){ return {id: c.id || hash(c.url + "|" + c.name), name:c.name,
 function hash(s){ var h=5381; for (var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return "c"+(h>>>0).toString(36); }
 
 // روابط جاهزة ثبت أنها لا تعمل خارج تطبيقاتها: تُزال من الأجهزة التي أضافتها
-var DEAD = /^https:\/\/shd-gcp-live\.edgenextcdn\.net\//;
+var DEAD = /^https:\/\/(shd-gcp-live\.edgenextcdn\.net|amg01753-narrativeuk-[^\/]*\.amagi\.tv|dbrb49pjoymg4\.cloudfront\.net|d3pxo1qcgzxtxs\.cloudfront\.net)\//;
 (function(){
   var dead = state.channels.filter(function(c){ return DEAD.test(c.url); }).map(function(c){ return c.id; });
   if (!dead.length) return;
@@ -516,7 +516,7 @@ function showError(t, d, tech){ setOverlay('<div class="msg err"><b>'+esc(t)+'</
 // سطر تقني صغير يساعد على معرفة سبب الفشل: المشغّل، نوع الخطأ، ورمز ردّ الخادم إن أمكن قراءته
 function diagnose(c, player, detail){
   var host = ""; try{ host = new URL(c.url).host; }catch(e){}
-  var base = player + " · " + detail + " · " + host;
+  var base = player + " · " + detail + " · " + host + " · nativeHLS:" + (video.canPlayType("application/vnd.apple.mpegurl") || "no") + " · " + (navigator.vendor || "-");
   showError("تعذّر تشغيل القناة", "الرابط لا يستجيب، أو أن القناة غير متاحة في بلدك أو تمنع التشغيل من مواقع أخرى.", base);
   fetch(c.url, {cache:"no-store"}).then(function(r){
     if (current === c) showError("تعذّر تشغيل القناة",
