@@ -48,6 +48,12 @@ button{cursor:pointer}
 .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gp{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .star{color:var(--fav);font-size:14px;flex:none}
+.hl{font-size:13px;flex:none;width:18px;text-align:center}
+.hl.ok{color:#3ecf8e}.hl.bad{color:var(--bad)}.hl.wait{color:var(--muted)}
+.ch.dead .nm{color:var(--muted);text-decoration:line-through}
+.checkbar{margin:0 16px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.checkbar span{flex:1;min-width:140px}
+.checkbar .btn{padding:5px 12px;font-size:13px}
 .empty{color:var(--muted);text-align:center;padding:40px 20px;line-height:1.9}
 /* ---------- المشغّل ---------- */
 .stage{position:relative;background:#000;min-width:0;min-height:0}
@@ -138,9 +144,11 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <div class="logo">📺</div>
       <h1>تلفزيون</h1>
       <button class="iconbtn" id="btnAdd" title="إضافة قنوات">＋</button>
+      <button class="iconbtn" id="btnCheck" title="فحص القنوات">✓</button>
       <button class="iconbtn" id="btnHelp" title="الاختصارات">؟</button>
     </div>
     <div class="search"><input id="q" type="search" placeholder="ابحث عن قناة…" autocomplete="off"></div>
+    <div class="checkbar" id="checkbar" hidden><span id="checkText"></span><button type="button" class="btn danger" id="doDelDead" hidden>حذف المعطّلة</button><button type="button" class="btn" id="doCheckClose">إخفاء</button></div>
     <div class="groups" id="groups"></div>
     <div class="list" id="list" role="listbox" aria-label="القنوات"></div>
   </aside>
@@ -209,6 +217,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
     <div data-pane="manage" hidden>
       <p class="hint" id="manageInfo"></p>
       <div class="row">
+        <button type="button" class="btn primary" id="doCheck">فحص كل القنوات</button>
         <button type="button" class="btn" id="doExport">تصدير القائمة (M3U)</button>
         <button type="button" class="btn" id="doDemo">إعادة القنوات التجريبية</button>
         <button type="button" class="btn danger" id="doDelCur">حذف القناة الحالية</button>
@@ -412,12 +421,14 @@ function renderList(){
   var frag = document.createDocumentFragment();
   view.forEach(function(c, i){
     var b = document.createElement("button");
-    b.className = "ch" + (i===sel ? " sel" : "") + (current && current.id===c.id ? " playing" : "");
+    var h = health[c.id];
+    b.className = "ch" + (i===sel ? " sel" : "") + (current && current.id===c.id ? " playing" : "") + (h === 0 ? " dead" : "");
     b.setAttribute("role","option"); b.tabIndex = -1; b.dataset.i = i;
     var th = '<div class="thumb">' + (c.logo ? '<img loading="lazy" alt="" referrerpolicy="no-referrer">' : esc(initials(c.name))) + '</div>';
     b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
-      (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '');
+      (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
+      (h === 1 ? '<span class="hl ok" title="تعمل">●</span>' : h === 0 ? '<span class="hl bad" title="لا تعمل">✕</span>' : h === 2 ? '<span class="hl wait">…</span>' : '');
     b.querySelector(".nm").textContent = c.name;
     fillNow(b.querySelector(".gp"), c);
     if (c.logo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
@@ -968,6 +979,82 @@ $("dlgGuide").addEventListener("keydown", function(e){
   else if (k === "Enter" && e.target === box){ $("gWatch").click(); e.preventDefault(); }
   else if (k === "g" || k === "G" || k === "Guide" || k === "Backspace" || code === 461 || code === 10009){ $("dlgGuide").close(); e.preventDefault(); }
 });
+
+/* ---------------- فحص القنوات من جهاز المستخدم ---------------- */
+// 1 تعمل، 0 لا تعمل، 2 قيد الفحص. النتيجة تُحفظ على الجهاز لأن عمل القناة يعتمد على البلد والجهاز
+var HKEY = "tvweb.health";
+var health = (function(){ try{ return JSON.parse(localStorage.getItem(HKEY)) || {}; }catch(e){ return {}; } })();
+function saveHealth(){ try{ localStorage.setItem(HKEY, JSON.stringify(health)); }catch(e){} }
+var nativeHls = !!video.canPlayType("application/vnd.apple.mpegurl");
+function probeNative(url, fin){
+  if (!nativeHls) return fin(false);
+  var v = document.createElement("video");
+  v.muted = true; v.preload = "metadata"; v.playsInline = true;
+  var end = function(ok){ v.onloadedmetadata = v.onerror = null; v.removeAttribute("src"); v.load(); fin(ok); };
+  v.onloadedmetadata = function(){ end(true); }; v.onerror = function(){ end(false); };
+  v.src = url;
+}
+function probe(c){
+  return new Promise(function(res){
+    var done = false, ctl = window.AbortController ? new AbortController() : null;
+    var fin = function(ok){ if (!done){ done = true; clearTimeout(t); if (ctl) try{ ctl.abort(); }catch(e){} res(!!ok); } };
+    var t = setTimeout(function(){ fin(false); }, 15000);
+    var isM3u = /\.m3u8?(\?|#|$)/i.test(c.url) || !/\.(mp4|webm|ogg|mp3|aac)(\?|#|$)/i.test(c.url);
+    fetch(c.url, {cache:"no-store", signal: ctl ? ctl.signal : undefined}).then(function(r){
+      if (!r.ok) return fin(false);
+      if (!isM3u) return fin(true);
+      return r.text().then(function(txt){ fin(/#EXTM3U/i.test(txt)); });
+    }, function(){
+      if (done) return;
+      probeNative(c.url, fin); // الخادم يمنع القراءة من الموقع؛ المشغّل المدمج قد يقدر
+    });
+  });
+}
+var checking = false;
+function setCheck(text, dead){
+  $("checkbar").hidden = false; $("checkText").textContent = text;
+  var b = $("doDelDead"); b.hidden = !dead; if (dead) b.textContent = "حذف المعطّلة (" + dead + ")";
+}
+function checkAll(){
+  if (checking || !state.channels.length) return;
+  checking = true;
+  var list = state.channels.slice(), i = 0, doneN = 0, ok = 0;
+  list.forEach(function(c){ health[c.id] = 2; });
+  renderList(); setCheck("جارٍ فحص 0 من " + list.length + "…");
+  function next(){
+    if (i >= list.length) return;
+    var c = list[i++];
+    probe(c).then(function(good){
+      health[c.id] = good ? 1 : 0; if (good) ok++; doneN++;
+      saveHealth(); renderList();
+      if (doneN < list.length){ setCheck("جارٍ فحص " + doneN + " من " + list.length + "… تعمل حتى الآن: " + ok); next(); }
+      else {
+        checking = false;
+        var dead = list.length - ok;
+        setCheck("تعمل " + ok + " من " + list.length + " قناة على جهازك" + (dead ? "، و" + dead + " لا تعمل." : "."), dead);
+      }
+    });
+  }
+  for (var k = 0; k < Math.min(4, list.length); k++) next(); // أربع قنوات في نفس الوقت
+}
+function deleteDead(){
+  var dead = state.channels.filter(function(c){ return health[c.id] === 0; });
+  if (!dead.length) return;
+  if (!confirm("حذف " + dead.length + " قناة لا تعمل؟")) return;
+  var ids = dead.map(function(c){ return c.id; });
+  state.channels = state.channels.filter(function(c){ return ids.indexOf(c.id) < 0; });
+  state.favs = state.favs.filter(function(id){ return ids.indexOf(id) < 0; });
+  if (current && ids.indexOf(current.id) >= 0){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
+  ids.forEach(function(id){ delete health[id]; }); saveHealth();
+  save(); renderGroups(); renderList();
+  setCheck("حُذفت " + ids.length + " قناة لا تعمل. بقي " + state.channels.length + " قناة.", 0);
+}
+$("btnCheck").onclick = checkAll;
+$("doCheck").onclick = function(){ $("dlgAdd").close(); checkAll(); };
+$("doDelDead").onclick = deleteDead;
+$("doCheckClose").onclick = function(){ $("checkbar").hidden = true; };
+// عند نجاح تشغيل قناة أو فشلها نحدّث حالتها أيضاً
+video.addEventListener("playing", function(){ if (current && health[current.id] !== 1){ health[current.id] = 1; saveHealth(); } });
 
 /* ---------------- رسائل قصيرة ---------------- */
 var toastT;
