@@ -398,7 +398,9 @@ function addChannels(list){
 function groupsOf(){
   var g = [], seen = {};
   state.channels.forEach(function(c){ if (c.group && !seen[c.group]){ seen[c.group]=1; g.push(c.group); } });
-  return g;
+  var rank = function(k){ var i = CAT_GROUPS.indexOf(k); return i < 0 ? 999 : i; };
+  return g.map(function(k, i){ return [k, i]; }).sort(function(a, b){ return rank(a[0]) - rank(b[0]) || a[1] - b[1]; })
+    .map(function(x){ return x[0]; });
 }
 function groupKeys(){ return [ALL, FAV].concat(groupsOf()); }
 function renderGroups(){
@@ -1149,14 +1151,28 @@ var PUBLIC = [
   ["أفلام", "https://iptv-org.github.io/iptv/categories/movies.m3u"]
 ];
 var ADULT = /(^|[^a-z])(xxx|adult|porn|erotic|18\+)/i, ADULT_GROUP = "+18";
+/* تقسيم القنوات حسب النوع: عربي أولاً ثم أجنبي */
+var CAT_OF = {news:"أخبار", business:"أخبار", weather:"أخبار", legislative:"أخبار",
+  movies:"أفلام", classic:"أفلام", series:"مسلسلات", sports:"رياضة", outdoor:"رياضة",
+  kids:"أطفال", animation:"أطفال", family:"أطفال", religious:"دينية", music:"موسيقى",
+  documentary:"وثائقية وتعليمية", science:"وثائقية وتعليمية", education:"وثائقية وتعليمية", culture:"وثائقية وتعليمية", travel:"وثائقية وتعليمية",
+  cooking:"منوعات", lifestyle:"منوعات", shop:"منوعات", auto:"منوعات", relax:"منوعات"};
+var CATS = ["أخبار","أفلام","مسلسلات","رياضة","أطفال","دينية","وثائقية وتعليمية","موسيقى","منوعات","عامة"];
+var ARAB = {}; "sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so dj km".split(" ").forEach(function(k){ ARAB[k] = 1; });
+var CAT_GROUPS = [];
+["عربي","أجنبي"].forEach(function(r){ CATS.forEach(function(c){ CAT_GROUPS.push(r + " · " + c); }); });
+function catGroup(raw, code){
+  var first = String(raw || "").split(";")[0].trim().toLowerCase();
+  return (ARAB[code] ? "عربي" : "أجنبي") + " · " + (CAT_OF[first] || "عامة");
+}
 // يرتّب القنوات المستوردة ويستبعد روابط http.
 // adultOnly: قنوات البالغين وحدها في مجموعة +18؛ وإلا تُستبعد قنوات البالغين كلياً
-function prepImport(list, group, adultOnly){
+function prepImport(list, group, adultOnly, code){
   return list.filter(function(c){
     if (!/^https:/i.test(c.url)) return false;
     var adult = ADULT.test(c.name + " " + c.group);
     if (adult !== !!adultOnly) return false;
-    c.group = adult ? ADULT_GROUP : group;
+    c.group = adult ? ADULT_GROUP : code ? catGroup(c.group, code) : group;
     return true;
   });
 }
@@ -1229,6 +1245,7 @@ $("doBulk").onclick = function(){ startBulk("all"); };
 $("doBulkAdult").onclick = function(){ startBulk("adult"); };
 $("doBulkStop").onclick = function(){ bulkStop = true; $("doBulkStop").hidden = true; setCheck("جارٍ الإيقاف بعد القنوات قيد الفحص…"); };
 function bulkEnd(p, msg){
+  if (p.mode === "all"){ state.autoBulk = false; save(); }
   bulkRunning = null; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn();
   setCheck(msg + " المجموع: أُبقيت " + p.kept + " قناة تعمل، وحُذفت " + p.removed + " معطّلة.", 0);
 }
@@ -1240,7 +1257,13 @@ function bulkStep(p){
   setCheck(label + ": جارٍ التحميل…");
   var url = "https://iptv-org.github.io/iptv/countries/" + code + ".m3u";
   fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
-    var l = prepImport(parseM3U(txt), name, adultOnly);
+    var l = prepImport(parseM3U(txt), name, adultOnly, adultOnly ? null : code);
+    if (!adultOnly){ // القنوات الموجودة مسبقاً تُنقل إلى مجموعة نوعها (أول تصنيف يبقى)
+      var byUrl = {}; l.forEach(function(c){ byUrl[c.url] = c.group; });
+      state.channels.forEach(function(c){
+        if (byUrl[c.url] && c.group !== ADULT_GROUP && CAT_GROUPS.indexOf(c.group) < 0) c.group = byUrl[c.url];
+      });
+    }
     var before = {}; state.channels.forEach(function(c){ before[c.id] = 1; });
     addChannels(l);
     var ids = state.channels.filter(function(c){ return !before[c.id]; }).map(function(c){ return c.id; });
@@ -1275,6 +1298,14 @@ var startCh = byId(state.last);
 if (startCh){ var vi = view.indexOf(startCh); if (vi>=0) sel = vi; play(startCh); }
 else if (!state.channels.length) setOverlay('<div class="msg"><b>أهلاً بك</b>اضغط ＋ لإضافة قائمة قنوات M3U أو رابط قناة.</div>');
 else setOverlay('<div class="msg"><b>اختر قناة</b>من القائمة، أو اكتب رقمها بالريموت.</div>');
+// يضيف كل القنوات ويقسّمها تلقائياً أول مرة، ويتابع من حيث توقّف عند كل فتح حتى يكتمل
+if (state.catV !== 1){
+  state.catV = 1; state.autoBulk = true; save();
+  try{ localStorage.setItem(bkey("all"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
+}
+if (state.autoBulk) setTimeout(function(){
+  if (!bulkRunning && !checking){ toast("جارٍ إضافة كل القنوات وتقسيمها…"); startBulk("all"); }
+}, 1500);
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
 if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
