@@ -1626,7 +1626,7 @@ $("doSyncNow").onclick = function(){ updateSync("جارٍ المزامنة…");
 })();
 document.addEventListener("visibilitychange", function(){ if (!document.hidden) syncNow(); });
 
-// يرسل أعداد القنوات فقط (لا القوائم) ليظهر عددها على كل جهاز من خارج التطبيق
+// يرسل أعداد القنوات وأسماءها وأقسامها (بلا الروابط) لتُعرف قائمة كل جهاز من خارج التطبيق
 var statsAt = 0, statsT = null;
 function deviceId(){
   if (!state.deviceId){ state.deviceId = (onTV ? "tv-" : "phone-") + Math.random().toString(36).slice(2, 10); save(); }
@@ -1641,6 +1641,7 @@ function reportStats(force){
   var ua = navigator.userAgent, name = onTV ? "تلفزيون" : /iPhone/.test(ua) ? "آيفون" : /iPad/.test(ua) ? "آيباد" : /Android/.test(ua) ? "أندرويد" : "متصفح";
   fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({code: syncCode(), stats:{
     device: deviceId(), name: name, total: state.channels.length, ok: ok, bad: bad, favs: state.favs.length, groups: groups,
+    list: state.channels.map(function(c){ var h = health[c.id]; return [c.name, c.group, h === 1 ? 1 : h === 0 ? 0 : null]; }),
     progress: bulkRunning ? "جارٍ: " + Math.min(p.next + 1, len) + " من " + len : p.next >= len ? "اكتمل" : "متوقف عند " + p.next + " من " + len
   }})}).catch(function(){});
 }

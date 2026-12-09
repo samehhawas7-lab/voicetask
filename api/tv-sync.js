@@ -5,7 +5,8 @@
 //   GET  ?code=12345678            → {channels, favs, t}
 //   POST {create:true}             → رمز جديد مع قائمة فارغة
 //   GET  ?code=…&stats=1           → أعداد القنوات لكل جهاز
-//   POST {code, stats:{device,…}}   → يحفظ أعداد القنوات لجهاز (بلا القوائم نفسها)
+//   GET  ?code=…&list=<جهاز>       → أسماء قنوات الجهاز وأقسامها وحالتها (بلا الروابط)
+//   POST {code, stats:{device,…,list}} → يحفظ أعداد قنوات الجهاز وقائمته
 //   POST {code, add, favAdd}        → يضيف القنوات والمفضّلة ويعيد القائمة كاملة (تُنشأ عند أول إضافة)
 // التطبيق يستخدم الرمز 00000000 تلقائياً؛ الحذف يبقى على كل جهاز ولا يُرسل هنا.
 // ============================================================
@@ -71,7 +72,13 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const code = str(new URL(req.url, "http://x").searchParams.get("code"), 20);
       if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
-      if (new URL(req.url, "http://x").searchParams.get("stats")) {
+      const sp = new URL(req.url, "http://x").searchParams;
+      if (sp.get("list")) { // قائمة قنوات جهاز: [[الاسم، القسم، الحالة 1 تعمل / 0 معطّلة / null لم تُفحص]]
+        const dev = str(sp.get("list"), 40).replace(/[^\w-]/g, "");
+        const l = await load("list_" + code + "_" + dev);
+        return l ? send(200, l) : send(404, { error: "not_found" });
+      }
+      if (sp.get("stats")) {
         const st = await load("stats_" + code);
         return send(200, st || { devices: {} });
       }
@@ -103,6 +110,10 @@ module.exports = async (req, res) => {
       const ids = Object.keys(st.devices).sort((a, c) => st.devices[c].t - st.devices[a].t);
       ids.slice(10).forEach(k => delete st.devices[k]); // آخر 10 أجهزة فقط
       await store("stats_" + code, st);
+      if (Array.isArray(d.list)) {
+        const list = d.list.slice(0, 30000).map(r => Array.isArray(r) ? [str(r[0], 120), str(r[1], 60), r[2] === 1 ? 1 : r[2] === 0 ? 0 : null] : null).filter(Boolean);
+        await store("list_" + code + "_" + id, { name: str(d.name, 40), t: Date.now(), list });
+      }
       return send(200, { ok: true });
     }
     const doc = (await load(code)) || { channels: [], favs: [], t: 0 }; // أول إضافة تنشئ القائمة
