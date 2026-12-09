@@ -1211,6 +1211,15 @@ var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so d
   "kn kp kr kz la lc li lk lr lt lu lv mc md me mg mk ml mm mn mo mq mt mu mv mw mx my mz na nc ne ng ni no np pa pe pf " +
   "pg ph pl pr py ro rs ru rw se sg si sk sl sm sn sr st sv sx td tg th tj tl tm tt tw tz ua ug uy uz va vc ve vg vi vn " +
   "ws xk yt za zm zw int").split(" ");
+// إضافةً للدول: قائمة كل قنوات الأفلام، وقائمة قنوات البالغين كاملة
+var EXTRA = {all:[["movies","أفلام عالمية"]], adult:[["xxx","+18"]]};
+function bulkLen(mode){ return BULK_CODES.length + EXTRA[mode].length; }
+function bulkSrc(mode, i){
+  if (mode === "adult"){ if (i === 0) return {url:"https://iptv-org.github.io/iptv/categories/xxx.m3u", code:"int", name:"+18"}; i--; }
+  if (i < BULK_CODES.length) return {url:"https://iptv-org.github.io/iptv/countries/" + BULK_CODES[i] + ".m3u", code:BULK_CODES[i], name:regionName(BULK_CODES[i])};
+  var e = EXTRA.all[i - BULK_CODES.length];
+  return {url:"https://iptv-org.github.io/iptv/categories/" + e[0] + ".m3u", code:"int", name:e[1]};
+}
 var bulkStop = false, bulkRunning = null; // null أو "all" أو "adult"
 var BULK_BTN = {all:"doBulk", adult:"doBulkAdult"}, BULK_NAME = {all:"كل القنوات", adult:"قنوات +18 فقط"};
 function bkey(mode){ return mode === "adult" ? "tvweb.bulk.adult" : "tvweb.bulk"; }
@@ -1227,15 +1236,15 @@ function updateBulkBtn(){
   ["all","adult"].forEach(function(mode){
     var p = bulkPos(mode), nm = BULK_NAME[mode];
     $(BULK_BTN[mode]).textContent = bulkRunning === mode ? "جارٍ الإضافة…" :
-      p.next > 0 && p.next < BULK_CODES.length ? "متابعة " + nm + " (" + p.next + " من " + BULK_CODES.length + " دولة)" :
-      p.next >= BULK_CODES.length ? nm + " (اكتمل، أعد من البداية)" : nm;
+      p.next > 0 && p.next < bulkLen(mode) ? "متابعة " + nm + " (" + p.next + " من " + bulkLen(mode) + ")" :
+      p.next >= bulkLen(mode) ? nm + " (اكتمل، أعد من البداية)" : nm;
   });
 }
-function startBulk(mode){
+function startBulk(mode, auto){
   if (bulkRunning) return setStatus("هناك إضافة جارية، أوقفها أولاً.", true);
   if (checking) return setStatus("انتظر حتى ينتهي الفحص الحالي.", true);
-  if (mode === "adult" && !confirm("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
-  var p = bulkPos(mode); if (p.next >= BULK_CODES.length) p = {next:0, kept:0, removed:0};
+  if (mode === "adult" && !auto && !confirm("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
+  var p = bulkPos(mode); if (p.next >= bulkLen(mode)) p = {next:0, kept:0, removed:0};
   p.mode = mode;
   $("dlgAdd").close();
   bulkRunning = mode; bulkStop = false; $("doBulkStop").hidden = false; updateBulkBtn();
@@ -1244,18 +1253,22 @@ function startBulk(mode){
 $("doBulk").onclick = function(){ startBulk("all"); };
 $("doBulkAdult").onclick = function(){ startBulk("adult"); };
 $("doBulkStop").onclick = function(){ bulkStop = true; $("doBulkStop").hidden = true; setCheck("جارٍ الإيقاف بعد القنوات قيد الفحص…"); };
-function bulkEnd(p, msg){
+function bulkEnd(p, msg, done){
   if (p.mode === "all"){ state.autoBulk = false; save(); }
+  else { state.autoAdult = false; save(); }
+  // بعد اكتمال كل القنوات تبدأ قنوات +18 تلقائياً إن وافقت عليها
+  if (done && p.mode === "all" && state.autoAdult) setTimeout(function(){ startBulk("adult", true); }, 0);
   bulkRunning = null; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn();
   setCheck(msg + " المجموع: أُبقيت " + p.kept + " قناة تعمل، وحُذفت " + p.removed + " معطّلة.", 0);
 }
 function bulkStep(p){
-  if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + BULK_CODES.length + " دولة.");
-  if (p.next >= BULK_CODES.length) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + " من كل الدول.");
-  var code = BULK_CODES[p.next], name = regionName(code), adultOnly = p.mode === "adult";
-  var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + BULK_CODES.length + ") " + name;
+  var len = bulkLen(p.mode);
+  if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + len + ".");
+  if (p.next >= len) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + ".", true);
+  var src = bulkSrc(p.mode, p.next), code = src.code, name = src.name, adultOnly = p.mode === "adult";
+  var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + len + ") " + name;
   setCheck(label + ": جارٍ التحميل…");
-  var url = "https://iptv-org.github.io/iptv/countries/" + code + ".m3u";
+  var url = src.url;
   fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
     var l = prepImport(parseM3U(txt), name, adultOnly, adultOnly ? null : code);
     if (!adultOnly){ // القنوات الموجودة مسبقاً تُنقل إلى مجموعة نوعها (أول تصنيف يبقى)
@@ -1303,8 +1316,26 @@ if (state.catV !== 1){
   state.catV = 1; state.autoBulk = true; save();
   try{ localStorage.setItem(bkey("all"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
 }
-if (state.autoBulk) setTimeout(function(){
-  if (!bulkRunning && !checking){ toast("جارٍ إضافة كل القنوات وتقسيمها…"); startBulk("all"); }
+if (state.moviesV !== 1){ // من أكمل الإضافة سابقاً: تُضاف قائمة الأفلام العالمية فقط
+  state.moviesV = 1;
+  if (!state.autoBulk && bulkPos("all").next >= BULK_CODES.length){
+    state.autoBulk = true; try{ localStorage.setItem(bkey("all"), JSON.stringify(Object.assign(bulkPos("all"), {next:BULK_CODES.length}))); }catch(e){}
+  }
+  save();
+}
+if (state.adultV !== 1){
+  state.adultV = 1;
+  if (confirm("هل تريد إضافة قنوات البالغين (+18) أيضاً في قسم منفصل؟\nاضغط «موافق» فقط إن كان عمرك 18 سنة أو أكثر.")){
+    state.autoAdult = true;
+    try{ localStorage.setItem(bkey("adult"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
+    if (!state.autoBulk){ state.autoBulk = true; try{ var pa = bulkPos("all"); if (pa.next >= bulkLen("all")) pa.next = BULK_CODES.length; localStorage.setItem(bkey("all"), JSON.stringify(pa)); }catch(e){} }
+  }
+  save();
+}
+setTimeout(function(){
+  if (bulkRunning || checking) return;
+  if (state.autoBulk){ toast("جارٍ إضافة كل القنوات وتقسيمها…"); startBulk("all"); }
+  else if (state.autoAdult){ toast("جارٍ إضافة قنوات +18…"); startBulk("adult", true); }
 }, 1500);
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
 if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.js").catch(function(){});
