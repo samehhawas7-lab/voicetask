@@ -4,8 +4,8 @@
 // التخزين: جدول system_state في Supabase، المفتاح tvsync_<الرمز>
 //   GET  ?code=12345678            → {channels, favs, t}
 //   POST {create:true}             → رمز جديد مع قائمة فارغة
-//   POST {code, add, remove, favAdd, favRemove} → يطبّق التغييرات ويعيد القائمة كاملة
-// الرمز (8 أرقام) هو ما يربط الأجهزة ببعضها؛ لا حسابات ولا بيانات شخصية.
+//   POST {code, add, favAdd}        → يضيف القنوات والمفضّلة ويعيد القائمة كاملة (تُنشأ عند أول إضافة)
+// التطبيق يستخدم الرمز 00000000 تلقائياً؛ الحذف يبقى على كل جهاز ولا يُرسل هنا.
 // ============================================================
 
 "use strict";
@@ -85,8 +85,7 @@ module.exports = async (req, res) => {
 
     const code = str(b.code, 20);
     if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
-    const doc = await load(code);
-    if (!doc) return send(404, { error: "not_found" });
+    const doc = (await load(code)) || { channels: [], favs: [], t: 0 }; // أول إضافة تنشئ القائمة
     doc.channels = Array.isArray(doc.channels) ? doc.channels : [];
     doc.favs = Array.isArray(doc.favs) ? doc.favs : [];
 
