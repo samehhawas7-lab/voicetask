@@ -372,6 +372,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
   </form>
 </dialog>
 
+<script src="trim.js"></script>
 <script>
 (function(){
 "use strict";
@@ -562,14 +563,15 @@ function makeItem(c, i){
     var h = health[c.id];
     b.className = "ch" + (i===sel ? " sel" : "") + (current && current.id===c.id ? " playing" : "") + (h === 0 ? " dead" : "");
     b.setAttribute("role","option"); b.tabIndex = -1; b.dataset.i = i;
-    var th = '<div class="thumb">' + (c.logo ? '<img loading="lazy" alt="" referrerpolicy="no-referrer">' : esc(initials(c.name))) + '</div>';
+    var showLogo = c.logo && !onTV; // الشعارات تستهلك ذاكرة التلفزيون
+    var th = '<div class="thumb">' + (showLogo ? '<img loading="lazy" alt="" referrerpolicy="no-referrer">' : esc(initials(c.name))) + '</div>';
     b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
       healthMark(h);
     b.querySelector(".nm").textContent = c.name;
     fillNow(b.querySelector(".gp"), c);
-    if (c.logo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
+    if (showLogo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
     b.onclick = function(){ sel = i; play(c); };
     return b;
 }
@@ -1222,7 +1224,7 @@ function renderGuide(scroll){
   $("gName").textContent = numberOf(c) + " · " + c.name;
   $("gSub").textContent = c.group || "";
   th.textContent = "";
-  if (c.logo){ var im = document.createElement("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = c.logo; im.onerror = function(){ th.textContent = initials(c.name); }; th.appendChild(im); }
+  if (c.logo && !onTV){ var im = document.createElement("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = c.logo; im.onerror = function(){ th.textContent = initials(c.name); }; th.appendChild(im); }
   else th.textContent = initials(c.name);
   var box = $("gList"), l = epgListFor(c), t = Date.now(), lastDay = "", nowEl = null, st = box.scrollTop;
   box.innerHTML = "";
@@ -1443,8 +1445,22 @@ var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so d
 // بعد الدول: كل القنوات الناطقة بالعربية (من أي دولة)، والقنوات بلا دولة، وكل قنوات الأفلام
 var EXTRA = {all:[["languages/ara","القنوات العربية","sa"], ["countries/undefined","قنوات بلا دولة","int"], ["categories/movies","أفلام عالمية","int"]], adult:[["categories/xxx","+18","int"]]};
 var EXTRA_V = 2, REFRESH_DAYS = 7;
-function bulkLen(mode){ return BULK_CODES.length + EXTRA[mode].length; }
+// التلفزيون: ذاكرته لا تتّسع لكل الدول، فيأخذ العربية ثم أهم القوائم حتى حدّ أقصى من القنوات
+var TV_CODES = "sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so dj km".split(" ");
+var TV_TAIL = "gb us ca au fr de tr in pk".split(" ");
+var TV_CAP = window.TV_CAP || 2500;
+function bulkLen(mode){ return onTV ? (mode === "adult" ? 1 : TV_CODES.length + EXTRA.all.length + TV_TAIL.length) : BULK_CODES.length + EXTRA[mode].length; }
+function tvSrc(mode, i){
+  var e;
+  if (mode === "adult"){ e = EXTRA.adult[0]; return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]}; }
+  if (i < TV_CODES.length) return {url:"https://iptv-org.github.io/iptv/countries/" + TV_CODES[i] + ".m3u", code:TV_CODES[i], name:regionName(TV_CODES[i])};
+  i -= TV_CODES.length;
+  if (i < EXTRA.all.length){ e = EXTRA.all[i]; return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]}; }
+  var k = TV_TAIL[i - EXTRA.all.length];
+  return {url:"https://iptv-org.github.io/iptv/countries/" + k + ".m3u", code:k, name:regionName(k)};
+}
 function bulkSrc(mode, i){
+  if (onTV) return tvSrc(mode, i);
   var e;
   if (mode === "adult"){ if (i === 0){ e = EXTRA.adult[0]; return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]}; } i--; }
   if (i < BULK_CODES.length) return {url:"https://iptv-org.github.io/iptv/countries/" + BULK_CODES[i] + ".m3u", code:BULK_CODES[i], name:regionName(BULK_CODES[i])};
@@ -1496,12 +1512,17 @@ function bulkStep(p){
   var len = bulkLen(p.mode);
   if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + len + ".");
   if (p.next >= len) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + ".", true);
+  if (onTV && state.channels.length >= TV_CAP) return bulkEnd(p, "وصل التلفزيون إلى الحدّ الأقصى (" + TV_CAP + " قناة) حتى لا تمتلئ ذاكرته.", true);
   var src = bulkSrc(p.mode, p.next), code = src.code, name = src.name, adultOnly = p.mode === "adult";
   var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + len + ") " + name;
   setCheck(label + ": جارٍ التحميل…");
   var url = src.url;
   fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
     var l = prepImport(parseM3U(txt), name, adultOnly, adultOnly ? null : code);
+    if (onTV){ // لا نتجاوز الحدّ الأقصى على التلفزيون
+      var seenU = {}; state.channels.forEach(function(c){ seenU[c.url] = 1; });
+      l = l.filter(function(c){ return !seenU[c.url]; }).slice(0, Math.max(0, TV_CAP - state.channels.length));
+    }
     if (!adultOnly){ // القنوات الموجودة مسبقاً تُنقل إلى مجموعة نوعها (أول تصنيف يبقى)
       var byUrl = {}; l.forEach(function(c){ byUrl[c.url] = c.group; });
       state.channels.forEach(function(c){
