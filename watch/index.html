@@ -139,6 +139,56 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
   .app.full .stage{aspect-ratio:auto}
   .app.full.listopen .side{width:88vw}
 }
+/* ---------- التلفزيون: خطوط أكبر للمشاهدة من بعيد، وتركيز واضح للريموت ---------- */
+html.tv .app.full.listopen .side{width:40vw;padding-block:2.5vh}
+html.tv .app:not(.full){grid-template-columns:40vw 1fr}
+html.tv .side{padding-block:2.5vh}
+html.tv .brand{padding:1vh 2vw}
+html.tv .brand h1{font-size:2.2vw}
+html.tv .iconbtn{width:3.6vw;height:3.6vw;font-size:1.7vw;border-radius:.8vw}
+html.tv .search{margin:0 2vw 1vh}
+html.tv .search input{font-size:1.6vw!important;padding:.8vw 1vw}
+html.tv .groups{padding:0 2vw 1.2vh;gap:.6vw}
+html.tv .chip{font-size:1.5vw;padding:.5vw 1.2vw}
+html.tv .list{padding:.5vh 1.2vw 2vh}
+html.tv .ch{padding:.7vw .9vw;gap:1vw;border-width:3px}
+html.tv .ch.sel{border-color:#fff;background:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+html.tv .ch.sel .gp,html.tv .ch.sel .num{color:#e6efff}
+html.tv .ch.playing .nm{color:#ffd166}
+html.tv .num{width:3.2vw;font-size:1.4vw}
+html.tv .thumb{width:4.4vw;height:4.4vw;border-radius:.7vw;font-size:1.4vw}
+html.tv .nm{font-size:1.85vw}
+html.tv .gp{font-size:1.3vw}
+html.tv .star,html.tv .hl{font-size:1.4vw;width:1.8vw}
+html.tv .checkbar{margin:0 2vw 1vh;font-size:1.3vw}
+html.tv .checkbar .btn{font-size:1.3vw}
+html.tv .bar{display:none}
+html.tv .osd{top:5vh;inset-inline-start:4vw;padding:1.2vw 1.6vw;border-radius:1vw;max-width:60vw}
+html.tv .osd .big{font-size:3.4vw}
+html.tv .osd .t{font-size:2.2vw}
+html.tv .osd .s,html.tv .osd .ep{font-size:1.5vw}
+html.tv .osd .pg{width:22vw;height:.5vw}
+html.tv .numbuf{top:5vh;inset-inline-end:4vw;font-size:6vw}
+html.tv .msg{font-size:1.7vw;max-width:60vw;padding:2vw 2.5vw}
+html.tv .msg b{font-size:2.2vw}
+html.tv .msg .tech{font-size:1.1vw}
+html.tv .spinner{width:5vw;height:5vw}
+html.tv .toast{font-size:1.8vw;padding:1vw 2vw;bottom:6vh;border-radius:1vw}
+html.tv dialog{width:min(70vw,1100px);font-size:1.5vw}
+html.tv #dlgGuide{width:80vw}
+html.tv .dlg{padding:2.5vw}
+html.tv .dlg h2{font-size:2.2vw}
+html.tv .dlg p.hint,html.tv .field span,html.tv .status{font-size:1.35vw}
+html.tv .btn{padding:.8vw 1.6vw;font-size:1.5vw}
+html.tv .keys{font-size:1.5vw}
+html.tv kbd{font-size:1.3vw}
+html.tv .pr .tm{width:14vw;font-size:1.4vw}
+html.tv .pr .pt{font-size:1.6vw}
+html.tv .pr .pd{font-size:1.3vw}
+html.tv .gh .gt b{font-size:2vw}
+html.tv .gh .gt span,html.tv .day{font-size:1.3vw}
+html.tv .plist{max-height:55vh}
+html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:focus{outline:4px solid #fff!important;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -187,6 +237,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <button type="button" class="chip" data-tab="public">قوائم عامة</button>
       <button type="button" class="chip" data-tab="epg">دليل البرامج</button>
       <button type="button" class="chip" data-tab="manage">إدارة</button>
+      <button type="button" class="chip" data-tab="sync">مزامنة الأجهزة</button>
     </div>
     <div data-pane="url">
       <label class="field"><span>رابط قائمة M3U</span><input id="inPlUrl" type="url" placeholder="https://example.com/playlist.m3u"></label>
@@ -238,6 +289,16 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
         <button type="button" class="btn danger" id="doClear">حذف كل القنوات</button>
       </div>
     </div>
+    <div data-pane="sync" hidden>
+      <p class="hint">اربط أجهزتك (الجوال والتلفزيون) برمز واحد: أيّ قناة تضيفها أو تحذفها بنفسك، والمفضّلة، تظهر على كل الأجهزة المرتبطة. القنوات التي يضيفها التطبيق تلقائياً موجودة أصلاً على كل جهاز.</p>
+      <p class="hint" id="syncInfo" style="color:var(--text);font-size:1.15em"></p>
+      <div id="syncOffBox">
+        <div class="row"><button type="button" class="btn primary" id="doSyncNew">إنشاء رمز مزامنة (على الجهاز الأول)</button></div>
+        <label class="field" style="margin-top:14px"><span>أو أدخل الرمز الظاهر على جهازك الآخر (8 أرقام)</span><input id="inSync" type="text" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+        <div class="row"><button type="button" class="btn primary" id="doSyncJoin">ربط هذا الجهاز</button></div>
+      </div>
+      <div class="row" id="syncOnBox"><button type="button" class="btn primary" id="doSyncNow">مزامنة الآن</button><button type="button" class="btn danger" id="doSyncOff">إلغاء الربط على هذا الجهاز</button></div>
+    </div>
     <div class="status" id="addStatus"></div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="close">إغلاق</button></div>
   </form>
@@ -276,6 +337,11 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
       <kbd>L</kbd><span>آخر قناة شوهدت</span>
       <kbd>G / Guide</kbd><span>دليل البرامج للقناة المحدّدة (◀ ▶ لتغيير القناة)</span>
       <kbd>I</kbd><span>معلومات البرنامج الحالي والتالي</span>
+      <kbd>🔴 أحمر</kbd><span>إضافة/إزالة من المفضّلة</span>
+      <kbd>🟢 أخضر</kbd><span>عرض المفضّلة / كل القنوات</span>
+      <kbd>🟡 أصفر</kbd><span>دليل البرامج</span>
+      <kbd>🔵 أزرق</kbd><span>حجم الصورة</span>
+      <kbd>رجوع مرتين</kbd><span>الخروج (على التلفزيون)</span>
     </div>
     <p class="hint" style="margin-top:12px">ملاحظة: الصفحة تعمل على https، لذا لا تُشغَّل الروابط التي تبدأ بـ http بسبب قيود المتصفّح، وبعض القنوات تمنع التشغيل من مواقع أخرى (CORS).</p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" value="close">حسناً</button></div>
@@ -294,7 +360,8 @@ var DEMO = [
 ];
 var ALL = "__all", FAV = "__fav";
 // داخل تطبيق webOS على التلفزيون (أو عند فتح الصفحة بـ ?tv=1)
-var onTV = /[?&]tv=1/.test(location.search) || /Web0S|webOS/i.test(navigator.userAgent);
+var onTV = /[?&]tv=1/.test(location.search) || /Web0S|webOS|Tizen|SmartTV|SMART-TV|NetCast|HbbTV/i.test(navigator.userAgent);
+if (onTV) document.documentElement.classList.add("tv");
 // قنوات أجنبية مجانية من خوادم جهاتها الرسمية (tvg-id متوافق مع أدلّة iptv-org/epg)
 var FOREIGN_GROUP = "قنوات أجنبية";
 var FOREIGN = [
@@ -389,8 +456,10 @@ function isPlaylistOfChannels(text){ return /#EXTINF/i.test(text) && !/#EXT-X-(T
 function addChannels(list){
   var seen = {}; state.channels.forEach(function(c){ seen[c.url] = 1; });
   var added = 0;
-  list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; } });
+  var mine = [];
+  list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; if (isCustom(c)) mine.push(c); } });
   save(); renderGroups(); renderList(true);
+  syncOp("add", mine.map(syncChannel));
   return added;
 }
 
@@ -398,7 +467,9 @@ function addChannels(list){
 function groupsOf(){
   var g = [], seen = {};
   state.channels.forEach(function(c){ if (c.group && !seen[c.group]){ seen[c.group]=1; g.push(c.group); } });
-  return g;
+  var rank = function(k){ var i = CAT_GROUPS.indexOf(k); return i < 0 ? 999 : i; };
+  return g.map(function(k, i){ return [k, i]; }).sort(function(a, b){ return rank(a[0]) - rank(b[0]) || a[1] - b[1]; })
+    .map(function(x){ return x[0]; });
 }
 function groupKeys(){ return [ALL, FAV].concat(groupsOf()); }
 function renderGroups(){
@@ -441,7 +512,7 @@ function renderList(keep){
   else { appendMore(Math.max(PAGE, sel + 30)); scrollSel(); }
 }
 // نرسم القائمة على دفعات (150 قناة) ونضيف المزيد عند التمرير، حتى لا تثقل آلاف القنوات ذاكرة الجوال
-var PAGE = 150, rendered = 0;
+var PAGE = onTV ? 60 : 150, rendered = 0; // أقل على التلفزيون لذاكرته المحدودة
 function appendMore(upto){
   upto = Math.min(view.length, upto);
   if (upto <= rendered) return;
@@ -484,6 +555,7 @@ function scrollSel(){ var el = $("list").querySelector(".ch.sel"); if (el) el.sc
 
 /* ---------------- التشغيل ---------------- */
 var video = $("video");
+if (onTV) video.removeAttribute("controls"); // أزرار المشغّل تسرق تركيز الريموت
 video.volume = state.volume; video.muted = state.muted;
 video.addEventListener("volumechange", function(){ state.volume = video.volume; state.muted = video.muted; save(); });
 
@@ -505,6 +577,7 @@ function stopPlayer(){
 }
 function play(c){
   if (!c) return;
+  if (c !== zapCh){ zapCh = null; clearTimeout(skipT); clearTimeout(stallT); }
   if (current && current.id !== c.id) state.prev = current.id;
   current = c; state.last = c.id; save();
   renderList(); updateBar(); showOsd();
@@ -523,7 +596,8 @@ function play(c){
   loadHls().then(function(Hls){
     if (current !== c) return;
     if (!Hls.isSupported()){ video.src = c.url; tryPlay(); return; }
-    hls = new Hls({enableWorker:true, lowLatencyMode:true, backBufferLength:30});
+    hls = new Hls(onTV ? {enableWorker:true, lowLatencyMode:false, backBufferLength:10, maxBufferLength:20, maxMaxBufferLength:30}
+                     : {enableWorker:true, lowLatencyMode:true, backBufferLength:30});
     hls.on(Hls.Events.ERROR, function(_, d){
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR){ hls.recoverMediaError(); return; }
@@ -556,7 +630,7 @@ video.addEventListener("error", function(){
   diagnose(current, "native", me ? "MEDIA_ERR " + me.code + (me.message ? " " + me.message : "") : "error");
 });
 function setOverlay(html){ $("overlay").innerHTML = html; }
-function showError(t, d, tech){ setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+(tech ? '<span class="tech">'+esc(tech)+'</span>' : '')+'</div>'); }
+function showError(t, d, tech){ autoSkip(); setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+(tech ? '<span class="tech">'+esc(tech)+'</span>' : '')+'</div>'); }
 // سطر تقني صغير يساعد على معرفة سبب الفشل: المشغّل، نوع الخطأ، ورمز ردّ الخادم إن أمكن قراءته
 function diagnose(c, player, detail){
   var host = ""; try{ host = new URL(c.url).host; }catch(e){}
@@ -571,15 +645,34 @@ function diagnose(c, player, detail){
   });
 }
 
-function zap(d){
+// عند التقليب: تُتخطّى القنوات المعروف أنها معطّلة، وإن فشلت قناة ننتقل للتالية تلقائياً
+var zapDir = 0, zapSkips = 0, zapCh = null, skipT, stallT;
+function zap(d, auto){
   // التنقّل بين القنوات بالترتيب الحالي للقائمة المعروضة (أو كل القنوات إن كانت الحالية خارجها)
   var list = view.length && current && view.indexOf(current) >= 0 ? view : state.channels;
   if (!list.length) return;
-  var i = current ? list.indexOf(current) : -1;
-  var next = list[(i + d + list.length) % list.length];
+  var i = current ? list.indexOf(current) : -1, next = null;
+  for (var n = 1; n <= Math.min(list.length, 50); n++){
+    var c = list[(i + d * n + list.length * 50) % list.length];
+    if (health[c.id] !== 0 || n === Math.min(list.length, 50)){ next = c; break; }
+  }
+  zapSkips = auto ? zapSkips + 1 : 0;
   if (list === view) sel = view.indexOf(next);
   play(next);
+  zapDir = d; zapCh = next;
+  clearTimeout(stallT);
+  stallT = setTimeout(function(){ if (current === next && video.paused) autoSkip(); }, 15000);
 }
+function autoSkip(){
+  if (!zapCh || current !== zapCh || zapSkips >= 10) return;
+  clearTimeout(skipT);
+  skipT = setTimeout(function(){
+    if (current !== zapCh) return;
+    toast("القناة لا تعمل، الانتقال للتالية…");
+    zap(zapDir, true);
+  }, 2500);
+}
+video.addEventListener("playing", function(){ clearTimeout(stallT); clearTimeout(skipT); zapSkips = 0; });
 function byId(id){ for (var i=0;i<state.channels.length;i++) if (state.channels[i].id===id) return state.channels[i]; return null; }
 
 /* ---------------- OSD وشريط المعلومات ---------------- */
@@ -626,7 +719,8 @@ function typeDigit(d){
 function toggleFav(){
   if (!current) return;
   var i = state.favs.indexOf(current.id);
-  if (i >= 0){ state.favs.splice(i,1); toast("أُزيلت من المفضّلة"); } else { state.favs.push(current.id); toast("أُضيفت إلى المفضّلة ★"); }
+  if (i >= 0){ state.favs.splice(i,1); toast("أُزيلت من المفضّلة"); syncOp("favRemove", [current.url]); }
+  else { state.favs.push(current.id); toast("أُضيفت إلى المفضّلة ★"); syncOp("favAdd", [current.url]); }
   save(); updateBar(); renderList();
 }
 var app = $("app");
@@ -635,11 +729,11 @@ function listOpen(){ return !isFull() || app.classList.contains("listopen"); }
 function setFull(on){
   app.classList.toggle("full", on); app.classList.remove("listopen");
   var fs = document.fullscreenElement || document.webkitFullscreenElement;
-  if (on && !fs){ var r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen || function(){}).call(r); }
-  if (!on && fs){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  if (on && !fs) goFullscreen();
+  if (!on && fs){ try{ var x = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (x && x.catch) x.catch(function(){}); }catch(err){} }
   if (on) showOsd();
 }
-document.addEventListener("fullscreenchange", function(){ if (!document.fullscreenElement && isFull()) app.classList.remove("full","listopen"); });
+document.addEventListener("fullscreenchange", function(){ if (!onTV && !document.fullscreenElement && isFull()) app.classList.remove("full","listopen"); });
 function openList(){ if (isFull()){ app.classList.add("listopen"); if (current && view.indexOf(current)>=0){ sel = view.indexOf(current); } renderList(); } }
 function closeList(){ app.classList.remove("listopen"); }
 
@@ -648,11 +742,31 @@ document.addEventListener("keydown", function(e){
   if (document.querySelector("dialog[open]")) return;
   var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
   var k = e.key, code = e.keyCode;
+  if (onTV) goFullscreen();
   if (typing){
-    if (k === "ArrowDown" || k === "Escape" || k === "Enter"){ t.blur(); if (k==="Enter" && view[sel]) play(view[sel]); e.preventDefault(); }
+    if (k === "ArrowUp" && t === $("q")){ $("btnAdd").focus(); e.preventDefault(); }
+    else if (k === "ArrowDown" || k === "Escape" || k === "Enter" || code === 461 || code === 10009){ t.blur(); if (k==="Enter" && view[sel]) play(view[sel]); e.preventDefault(); }
     return;
   }
+  // أزرار أعلى القائمة (＋ ✓ ؟): الأسهم تتنقّل بينها، وOK يضغطها
+  if (t && t.closest && t.closest(".brand")){
+    if (k === "ArrowLeft" || k === "ArrowRight"){ spatial(k, $("side")); e.preventDefault(); return; }
+    if (k === "ArrowDown"){ $("q").focus(); e.preventDefault(); return; }
+    if (k === "Enter" || k === " ") return;
+    if (k === "ArrowUp"){ e.preventDefault(); return; }
+    t.blur();
+  }
   wake();
+  // الأزرار الملوّنة: أحمر 403، أخضر 404، أصفر 405، أزرق 406؛ معلومات 457
+  if (code === 403){ toggleFav(); e.preventDefault(); return; }
+  if (code === 404){ openList(); setGroup(state.group === FAV ? ALL : FAV); toast(state.group === FAV ? "★ المفضّلة" : "كل القنوات"); e.preventDefault(); return; }
+  if (code === 405){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); e.preventDefault(); return; }
+  if (code === 406){ toggleFit(); e.preventDefault(); return; }
+  if (code === 457){ showOsd(); e.preventDefault(); return; }
+  // تشغيل 415 / إيقاف مؤقت 19 / تشغيل-إيقاف 10252 / إيقاف 413
+  if (code === 415 || k === "MediaPlay"){ video.play(); e.preventDefault(); return; }
+  if (code === 19 || k === "MediaPause" || code === 413 || k === "MediaStop"){ video.pause(); e.preventDefault(); return; }
+  if (code === 10252 || k === "MediaPlayPause"){ video.paused ? video.play() : video.pause(); e.preventDefault(); return; }
   // أزرار ريموت أجهزة التلفزيون: CH+ 427 / CH− 428، رجوع 461 (webOS) و10009 (Tizen)
   if (k === "ChannelUp" || code === 427 || k === "PageUp"){ zap(-1); e.preventDefault(); return; }
   if (k === "ChannelDown" || code === 428 || k === "PageDown"){ zap(1); e.preventDefault(); return; }
@@ -660,19 +774,22 @@ document.addEventListener("keydown", function(e){
   var back = k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack" || code === 461 || code === 10009;
   if (listOpen()){
     if (k === "ArrowDown"){ moveSel(1); e.preventDefault(); }
-    else if (k === "ArrowUp"){ if (sel===0 && !isFull()) $("q").focus(); else moveSel(-1); e.preventDefault(); }
+    else if (k === "ArrowUp"){ if (sel===0) $("q").focus(); else moveSel(-1); e.preventDefault(); }
     else if (k === "ArrowLeft" || k === "ArrowRight"){
       var keys = groupKeys(), gi = keys.indexOf(state.group);
       var step = (k === "ArrowLeft") ? 1 : -1; // الاتجاه معكوس في الواجهة العربية
-      setGroup(keys[(gi + step + keys.length) % keys.length]); e.preventDefault();
+      var ng = keys[(gi + step + keys.length) % keys.length];
+      setGroup(ng); toast((ng===ALL ? "الكل" : ng===FAV ? "★ المفضّلة" : ng) + " · " + view.length); e.preventDefault();
     }
     else if (k === "Enter" || k === " "){ if (view[sel]){ play(view[sel]); if (isFull()) closeList(); } e.preventDefault(); }
+    else if (back && isFull() && current){ closeList(); e.preventDefault(); }
+    else if (back && onTV){ askExit(); e.preventDefault(); }
     else if (back && isFull()){ closeList(); e.preventDefault(); }
-    else if (back && onTV){ window.close(); e.preventDefault(); } // في تطبيق التلفزيون: الرجوع يغلق التطبيق
   } else {
     if (k === "ArrowUp"){ zap(-1); e.preventDefault(); }
     else if (k === "ArrowDown"){ zap(1); e.preventDefault(); }
     else if (k === "Enter" || k === "ArrowLeft" || k === "ArrowRight"){ openList(); e.preventDefault(); }
+    else if (back && onTV){ openList(); e.preventDefault(); }
     else if (back){ setFull(false); e.preventDefault(); }
   }
   if (k === "f" || k === "F"){ setFull(!isFull()); }
@@ -684,6 +801,47 @@ document.addEventListener("keydown", function(e){
   else if (k === "g" || k === "G" || k === "Guide"){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); }
 });
 $("q").addEventListener("input", function(){ sel = 0; renderList(); });
+// الخروج على التلفزيون: ضغطتان على «رجوع»
+var exitAt = 0;
+function askExit(){
+  if (Date.now() - exitAt < 2500){ window.close(); history.back(); return; }
+  exitAt = Date.now(); toast("اضغط «رجوع» مرة أخرى للخروج");
+}
+function goFullscreen(){
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  var r = document.documentElement, f = r.requestFullscreen || r.webkitRequestFullscreen;
+  try{ var p = f && f.call(r); if (p && p.catch) p.catch(function(){}); }catch(err){}
+}
+// التنقّل بالأسهم بين الأزرار والحقول حسب مكانها على الشاشة (للريموت)
+function spatial(k, scope){
+  var cur = document.activeElement;
+  var els = Array.prototype.filter.call(scope.querySelectorAll("button,input,textarea,select,[tabindex='0']"), function(el){
+    return !el.disabled && el.offsetParent !== null && el.tabIndex >= 0 && el !== cur;
+  });
+  if (!cur || !scope.contains(cur) || cur === scope){ if (els[0]) els[0].focus(); return; }
+  var a = cur.getBoundingClientRect(), ax = a.left + a.width/2, ay = a.top + a.height/2, best = null, bs = Infinity;
+  els.forEach(function(el){
+    var b = el.getBoundingClientRect(), dx = b.left + b.width/2 - ax, dy = b.top + b.height/2 - ay, main, side;
+    if (k === "ArrowDown"){ if (dy <= 4) return; main = dy; side = dx; }
+    else if (k === "ArrowUp"){ if (dy >= -4) return; main = -dy; side = dx; }
+    else if (k === "ArrowRight"){ if (dx <= 4) return; main = dx; side = dy; }
+    else { if (dx >= -4) return; main = -dx; side = dy; }
+    var sc = main + Math.abs(side) * 2.5;
+    if (sc < bs){ bs = sc; best = el; }
+  });
+  if (best){ best.focus(); if (best.scrollIntoView) best.scrollIntoView({block:"nearest"}); }
+}
+["dlgAdd","dlgHelp","dlgGuide"].forEach(function(id){
+  var d = $(id);
+  d.addEventListener("keydown", function(e){
+    var k = e.key, code = e.keyCode, t = e.target;
+    if (code === 461 || code === 10009){ d.close(); e.preventDefault(); return; }
+    if (!/^Arrow/.test(k)) return;
+    if (id === "dlgGuide" && (k === "ArrowLeft" || k === "ArrowRight" || t === $("gList"))) return; // للدليل تحكّمه الخاص
+    if (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight"))) return;
+    spatial(k, d); e.preventDefault();
+  });
+});
 
 /* ---------------- الأزرار ---------------- */
 $("btnPrev").onclick = function(){ zap(-1); };
@@ -782,6 +940,7 @@ $("doDemo").onclick = function(){ var n = addChannels(DEMO.map(withId)); setStat
 $("doDelCur").onclick = function(){
   if (!current) return setStatus("لا توجد قناة قيد التشغيل.", true);
   if (!confirm("حذف «" + current.name + "»؟")) return;
+  if (isCustom(current)) syncOp("remove", [current.url]);
   state.channels = state.channels.filter(function(c){ return c.id !== current.id; });
   state.favs = state.favs.filter(function(id){ return id !== current.id; });
   current = null; stopPlayer(); setOverlay(""); save(); renderGroups(); renderList(); updateBar(); updateManage();
@@ -1122,7 +1281,7 @@ function checkAll(opts){
     } else setCheck(label + "تعمل " + ok + " من " + checked.length + " قناة على جهازك" + (dead ? "، و" + dead + " لا تعمل." : "."), dead);
     if (opts.onDone) opts.onDone(ok, dead, unchecked);
   }
-  for (var k = 0; k < Math.min(6, list.length); k++) next(); // ست قنوات في نفس الوقت
+  for (var k = 0; k < Math.min(onTV ? 3 : 6, list.length); k++) next(); // ست قنوات معاً (ثلاث على التلفزيون)
   return true;
 }
 function deleteDead(){
@@ -1135,6 +1294,7 @@ function deleteDead(){
 }
 function removeIds(ids){
   var gone = {}; ids.forEach(function(id){ gone[id] = 1; });
+  syncOp("remove", state.channels.filter(function(c){ return gone[c.id] && isCustom(c); }).map(function(c){ return c.url; }));
   state.channels = state.channels.filter(function(c){ return !gone[c.id]; });
   state.favs = state.favs.filter(function(id){ return !gone[id]; });
   if (current && gone[current.id]){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
@@ -1149,14 +1309,28 @@ var PUBLIC = [
   ["أفلام", "https://iptv-org.github.io/iptv/categories/movies.m3u"]
 ];
 var ADULT = /(^|[^a-z])(xxx|adult|porn|erotic|18\+)/i, ADULT_GROUP = "+18";
+/* تقسيم القنوات حسب النوع: عربي أولاً ثم أجنبي */
+var CAT_OF = {news:"أخبار", business:"أخبار", weather:"أخبار", legislative:"أخبار",
+  movies:"أفلام", classic:"أفلام", series:"مسلسلات", sports:"رياضة", outdoor:"رياضة",
+  kids:"أطفال", animation:"أطفال", family:"أطفال", religious:"دينية", music:"موسيقى",
+  documentary:"وثائقية وتعليمية", science:"وثائقية وتعليمية", education:"وثائقية وتعليمية", culture:"وثائقية وتعليمية", travel:"وثائقية وتعليمية",
+  cooking:"منوعات", lifestyle:"منوعات", shop:"منوعات", auto:"منوعات", relax:"منوعات"};
+var CATS = ["أخبار","أفلام","مسلسلات","رياضة","أطفال","دينية","وثائقية وتعليمية","موسيقى","منوعات","عامة"];
+var ARAB = {}; "sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so dj km".split(" ").forEach(function(k){ ARAB[k] = 1; });
+var CAT_GROUPS = [];
+["عربي","أجنبي"].forEach(function(r){ CATS.forEach(function(c){ CAT_GROUPS.push(r + " · " + c); }); });
+function catGroup(raw, code){
+  var first = String(raw || "").split(";")[0].trim().toLowerCase();
+  return (ARAB[code] ? "عربي" : "أجنبي") + " · " + (CAT_OF[first] || "عامة");
+}
 // يرتّب القنوات المستوردة ويستبعد روابط http.
 // adultOnly: قنوات البالغين وحدها في مجموعة +18؛ وإلا تُستبعد قنوات البالغين كلياً
-function prepImport(list, group, adultOnly){
+function prepImport(list, group, adultOnly, code){
   return list.filter(function(c){
     if (!/^https:/i.test(c.url)) return false;
     var adult = ADULT.test(c.name + " " + c.group);
     if (adult !== !!adultOnly) return false;
-    c.group = adult ? ADULT_GROUP : group;
+    c.group = adult ? ADULT_GROUP : code ? catGroup(c.group, code) : group;
     return true;
   });
 }
@@ -1195,6 +1369,15 @@ var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so d
   "kn kp kr kz la lc li lk lr lt lu lv mc md me mg mk ml mm mn mo mq mt mu mv mw mx my mz na nc ne ng ni no np pa pe pf " +
   "pg ph pl pr py ro rs ru rw se sg si sk sl sm sn sr st sv sx td tg th tj tl tm tt tw tz ua ug uy uz va vc ve vg vi vn " +
   "ws xk yt za zm zw int").split(" ");
+// إضافةً للدول: قائمة كل قنوات الأفلام، وقائمة قنوات البالغين كاملة
+var EXTRA = {all:[["movies","أفلام عالمية"]], adult:[["xxx","+18"]]};
+function bulkLen(mode){ return BULK_CODES.length + EXTRA[mode].length; }
+function bulkSrc(mode, i){
+  if (mode === "adult"){ if (i === 0) return {url:"https://iptv-org.github.io/iptv/categories/xxx.m3u", code:"int", name:"+18"}; i--; }
+  if (i < BULK_CODES.length) return {url:"https://iptv-org.github.io/iptv/countries/" + BULK_CODES[i] + ".m3u", code:BULK_CODES[i], name:regionName(BULK_CODES[i])};
+  var e = EXTRA.all[i - BULK_CODES.length];
+  return {url:"https://iptv-org.github.io/iptv/categories/" + e[0] + ".m3u", code:"int", name:e[1]};
+}
 var bulkStop = false, bulkRunning = null; // null أو "all" أو "adult"
 var BULK_BTN = {all:"doBulk", adult:"doBulkAdult"}, BULK_NAME = {all:"كل القنوات", adult:"قنوات +18 فقط"};
 function bkey(mode){ return mode === "adult" ? "tvweb.bulk.adult" : "tvweb.bulk"; }
@@ -1211,15 +1394,15 @@ function updateBulkBtn(){
   ["all","adult"].forEach(function(mode){
     var p = bulkPos(mode), nm = BULK_NAME[mode];
     $(BULK_BTN[mode]).textContent = bulkRunning === mode ? "جارٍ الإضافة…" :
-      p.next > 0 && p.next < BULK_CODES.length ? "متابعة " + nm + " (" + p.next + " من " + BULK_CODES.length + " دولة)" :
-      p.next >= BULK_CODES.length ? nm + " (اكتمل، أعد من البداية)" : nm;
+      p.next > 0 && p.next < bulkLen(mode) ? "متابعة " + nm + " (" + p.next + " من " + bulkLen(mode) + ")" :
+      p.next >= bulkLen(mode) ? nm + " (اكتمل، أعد من البداية)" : nm;
   });
 }
-function startBulk(mode){
+function startBulk(mode, auto){
   if (bulkRunning) return setStatus("هناك إضافة جارية، أوقفها أولاً.", true);
   if (checking) return setStatus("انتظر حتى ينتهي الفحص الحالي.", true);
-  if (mode === "adult" && !confirm("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
-  var p = bulkPos(mode); if (p.next >= BULK_CODES.length) p = {next:0, kept:0, removed:0};
+  if (mode === "adult" && !auto && !confirm("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
+  var p = bulkPos(mode); if (p.next >= bulkLen(mode)) p = {next:0, kept:0, removed:0};
   p.mode = mode;
   $("dlgAdd").close();
   bulkRunning = mode; bulkStop = false; $("doBulkStop").hidden = false; updateBulkBtn();
@@ -1228,19 +1411,30 @@ function startBulk(mode){
 $("doBulk").onclick = function(){ startBulk("all"); };
 $("doBulkAdult").onclick = function(){ startBulk("adult"); };
 $("doBulkStop").onclick = function(){ bulkStop = true; $("doBulkStop").hidden = true; setCheck("جارٍ الإيقاف بعد القنوات قيد الفحص…"); };
-function bulkEnd(p, msg){
+function bulkEnd(p, msg, done){
+  if (p.mode === "all"){ state.autoBulk = false; save(); }
+  else { state.autoAdult = false; save(); }
+  // بعد اكتمال كل القنوات تبدأ قنوات +18 تلقائياً إن وافقت عليها
+  if (done && p.mode === "all" && state.autoAdult) setTimeout(function(){ startBulk("adult", true); }, 0);
   bulkRunning = null; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn();
   setCheck(msg + " المجموع: أُبقيت " + p.kept + " قناة تعمل، وحُذفت " + p.removed + " معطّلة.", 0);
 }
 function bulkStep(p){
-  if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + BULK_CODES.length + " دولة.");
-  if (p.next >= BULK_CODES.length) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + " من كل الدول.");
-  var code = BULK_CODES[p.next], name = regionName(code), adultOnly = p.mode === "adult";
-  var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + BULK_CODES.length + ") " + name;
+  var len = bulkLen(p.mode);
+  if (bulkStop) return bulkEnd(p, "أُوقفت الإضافة عند " + p.next + " من " + len + ".");
+  if (p.next >= len) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + ".", true);
+  var src = bulkSrc(p.mode, p.next), code = src.code, name = src.name, adultOnly = p.mode === "adult";
+  var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + len + ") " + name;
   setCheck(label + ": جارٍ التحميل…");
-  var url = "https://iptv-org.github.io/iptv/countries/" + code + ".m3u";
+  var url = src.url;
   fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); }).then(function(txt){
-    var l = prepImport(parseM3U(txt), name, adultOnly);
+    var l = prepImport(parseM3U(txt), name, adultOnly, adultOnly ? null : code);
+    if (!adultOnly){ // القنوات الموجودة مسبقاً تُنقل إلى مجموعة نوعها (أول تصنيف يبقى)
+      var byUrl = {}; l.forEach(function(c){ byUrl[c.url] = c.group; });
+      state.channels.forEach(function(c){
+        if (byUrl[c.url] && c.group !== ADULT_GROUP && CAT_GROUPS.indexOf(c.group) < 0) c.group = byUrl[c.url];
+      });
+    }
     var before = {}; state.channels.forEach(function(c){ before[c.id] = 1; });
     addChannels(l);
     var ids = state.channels.filter(function(c){ return !before[c.id]; }).map(function(c){ return c.id; });
@@ -1260,6 +1454,120 @@ updateBulkBtn();
 // عند نجاح تشغيل قناة أو فشلها نحدّث حالتها أيضاً
 video.addEventListener("playing", function(){ if (current && health[current.id] !== 1){ health[current.id] = 1; saveHealth(); } });
 
+/* ---------------- المزامنة بين الأجهزة ---------------- */
+// القنوات التي أضافها المستخدم بنفسه (لا ما يضيفه التطبيق تلقائياً) والمفضّلة تُحفظ على الخادم برمز من 8 أرقام
+var SQKEY = "tvweb.syncq", SYNC_API = "/api/tv-sync", syncT = null, syncBusy = false;
+var AUTO_GROUPS = null;
+function isCustom(c){
+  if (!AUTO_GROUPS){
+    AUTO_GROUPS = {}; AUTO_GROUPS[ADULT_GROUP] = 1; AUTO_GROUPS["تجريبية"] = 1;
+    CAT_GROUPS.forEach(function(g){ AUTO_GROUPS[g] = 1; });
+    BULK_CODES.forEach(function(k){ AUTO_GROUPS[regionName(k)] = 1; }); // مجموعات الدول من الإضافة القديمة
+  }
+  return !AUTO_GROUPS[c.group];
+}
+function syncChannel(c){ return {name:c.name, url:c.url, group:c.group, logo:c.logo, tvgId:c.tvgId}; }
+function emptyQ(){ return {add:[], remove:[], favAdd:[], favRemove:[]}; }
+function syncQ(){ try{ return Object.assign(emptyQ(), JSON.parse(localStorage.getItem(SQKEY))); }catch(e){ return emptyQ(); } }
+function setSyncQ(q){ try{ localStorage.setItem(SQKEY, JSON.stringify(q)); }catch(e){} }
+var OPPOSITE = {add:"remove", remove:"add", favAdd:"favRemove", favRemove:"favAdd"};
+function syncOp(kind, items){
+  if (!state.sync || !items || !items.length) return;
+  var q = syncQ(), opp = OPPOSITE[kind], key = function(x){ return typeof x === "string" ? x : x.url; };
+  var set = {}; items.forEach(function(x){ set[key(x)] = 1; });
+  q[opp] = q[opp].filter(function(x){ return !set[key(x)]; });
+  q[kind] = q[kind].filter(function(x){ return !set[key(x)]; }).concat(items);
+  setSyncQ(q);
+  clearTimeout(syncT); syncT = setTimeout(syncNow, 1500);
+}
+function syncNow(cb){
+  if (!state.sync || syncBusy) return;
+  syncBusy = true;
+  var q = syncQ(), sent = {add:q.add.length, remove:q.remove.length, favAdd:q.favAdd.length, favRemove:q.favRemove.length};
+  var any = sent.add + sent.remove + sent.favAdd + sent.favRemove > 0;
+  var req = any ? fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(Object.assign({code: state.sync}, q))})
+    : fetch(SYNC_API + "?code=" + state.sync, {cache:"no-store"});
+  req.then(function(r){
+    if (r.status === 404){ throw new Error("gone"); }
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function(doc){
+    if (any){ // نحذف من الطابور ما أُرسل فقط، وما أضيف أثناء الإرسال يبقى للمرة القادمة
+      var q2 = syncQ(); Object.keys(sent).forEach(function(k){ q2[k] = q2[k].slice(sent[k]); }); setSyncQ(q2);
+    }
+    applySync(doc); syncBusy = false; updateSync("آخر مزامنة: " + new Date().toLocaleTimeString("ar"));
+    if (cb) cb(true);
+    var q3 = syncQ(); if (q3.add.length + q3.remove.length + q3.favAdd.length + q3.favRemove.length) syncT = setTimeout(syncNow, 1500);
+  }).catch(function(err){
+    syncBusy = false;
+    if (err && err.message === "gone"){ state.sync = null; save(); updateSync("الرمز لم يعد موجوداً. أنشئ رمزاً جديداً."); }
+    else updateSync("تعذّرت المزامنة الآن، ستُعاد المحاولة لاحقاً.");
+    if (cb) cb(false);
+  });
+}
+function applySync(doc){
+  var srv = {}, pend = {}, local = {}, changed = false, q = syncQ();
+  (doc.channels || []).forEach(function(c){ srv[c.url] = c; });
+  q.add.forEach(function(c){ pend[c.url] = 1; });
+  var gone = [];
+  state.channels = state.channels.filter(function(c){
+    if (isCustom(c) && !srv[c.url] && !pend[c.url]){ gone.push(c.id); return false; }
+    local[c.url] = 1; return true;
+  });
+  (doc.channels || []).forEach(function(c){ if (!local[c.url]){ state.channels.push(withId(c)); local[c.url] = 1; changed = true; } });
+  if (gone.length) changed = true;
+  var fav = {}; (doc.favs || []).forEach(function(u){ fav[u] = 1; });
+  q.favAdd.forEach(function(u){ fav[u] = 1; }); q.favRemove.forEach(function(u){ delete fav[u]; });
+  var favs = state.channels.filter(function(c){ return fav[c.url]; }).map(function(c){ return c.id; });
+  if (favs.slice().sort().join() !== state.favs.slice().sort().join()){ state.favs = favs; changed = true; }
+  if (!changed) return;
+  if (current && gone.indexOf(current.id) >= 0){ current = null; stopPlayer(); setOverlay(""); }
+  save(); renderGroups(); renderList(true); updateBar();
+}
+function linkSync(code){
+  state.sync = code; save();
+  // كل ما أضفته بنفسك على هذا الجهاز، والمفضّلة، يُرفع أولاً ثم تُجلب قائمة الأجهزة الأخرى
+  var q = emptyQ();
+  q.add = state.channels.filter(isCustom).map(syncChannel);
+  q.favAdd = state.channels.filter(function(c){ return state.favs.indexOf(c.id) >= 0; }).map(function(c){ return c.url; });
+  setSyncQ(q);
+  updateSync("جارٍ المزامنة…");
+  syncNow(function(ok){ if (ok) toast("تم ربط هذا الجهاز ✓"); });
+}
+function updateSync(msg){
+  $("syncOffBox").hidden = !!state.sync; $("syncOnBox").hidden = !state.sync;
+  $("syncInfo").innerHTML = state.sync
+    ? 'هذا الجهاز مرتبط برمز: <b style="font-size:1.6em;letter-spacing:.15em;direction:ltr;display:inline-block">' + state.sync + '</b><br>أدخل نفس الرمز على جهازك الآخر من «مزامنة الأجهزة».' + (msg ? "<br>" + esc(msg) : "")
+    : (msg ? esc(msg) : "هذا الجهاز غير مرتبط بعد.");
+}
+$("doSyncNew").onclick = function(){
+  updateSync("جارٍ إنشاء الرمز…");
+  fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"}, body:'{"create":true}'})
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){ linkSync(d.code); }, function(){ updateSync("تعذّر إنشاء الرمز. تحقّق من الإنترنت ثم أعد المحاولة."); });
+};
+$("doSyncJoin").onclick = function(){
+  var code = $("inSync").value.replace(/\D/g, "");
+  if (code.length !== 8) return updateSync("الرمز 8 أرقام.");
+  updateSync("جارٍ التحقق من الرمز…");
+  fetch(SYNC_API + "?code=" + code, {cache:"no-store"}).then(function(r){
+    if (r.status === 404) return updateSync("الرمز غير صحيح.");
+    if (!r.ok) throw new Error(r.status);
+    linkSync(code);
+  }).catch(function(){ updateSync("تعذّر الاتصال. أعد المحاولة."); });
+};
+$("doSyncNow").onclick = function(){ updateSync("جارٍ المزامنة…"); syncNow(); };
+$("doSyncOff").onclick = function(){ state.sync = null; save(); setSyncQ(emptyQ()); updateSync("أُلغي الربط. قنوات هذا الجهاز باقية كما هي."); };
+updateSync();
+// رابط فيه الرمز: ‎/watch/?s=12345678‎ يربط الجهاز مباشرة
+(function(){
+  var m = /[?&]s=(\d{8})\b/.exec(location.search);
+  if (m && state.sync !== m[1]) linkSync(m[1]);
+  else if (state.sync) syncNow();
+})();
+document.addEventListener("visibilitychange", function(){ if (!document.hidden && state.sync) syncNow(); });
+
 /* ---------------- رسائل قصيرة ---------------- */
 var toastT;
 function toast(t){
@@ -1275,6 +1583,33 @@ var startCh = byId(state.last);
 if (startCh){ var vi = view.indexOf(startCh); if (vi>=0) sel = vi; play(startCh); }
 else if (!state.channels.length) setOverlay('<div class="msg"><b>أهلاً بك</b>اضغط ＋ لإضافة قائمة قنوات M3U أو رابط قناة.</div>');
 else setOverlay('<div class="msg"><b>اختر قناة</b>من القائمة، أو اكتب رقمها بالريموت.</div>');
+// يضيف كل القنوات ويقسّمها تلقائياً أول مرة، ويتابع من حيث توقّف عند كل فتح حتى يكتمل
+if (state.catV !== 1){
+  state.catV = 1; state.autoBulk = true; save();
+  try{ localStorage.setItem(bkey("all"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
+}
+if (state.moviesV !== 1){ // من أكمل الإضافة سابقاً: تُضاف قائمة الأفلام العالمية فقط
+  state.moviesV = 1;
+  if (!state.autoBulk && bulkPos("all").next >= BULK_CODES.length){
+    state.autoBulk = true; try{ localStorage.setItem(bkey("all"), JSON.stringify(Object.assign(bulkPos("all"), {next:BULK_CODES.length}))); }catch(e){}
+  }
+  save();
+}
+if (state.adultV !== 1){
+  state.adultV = 1;
+  if (confirm("هل تريد إضافة قنوات البالغين (+18) أيضاً في قسم منفصل؟\nاضغط «موافق» فقط إن كان عمرك 18 سنة أو أكثر.")){
+    state.autoAdult = true;
+    try{ localStorage.setItem(bkey("adult"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
+    if (!state.autoBulk){ state.autoBulk = true; try{ var pa = bulkPos("all"); if (pa.next >= bulkLen("all")) pa.next = BULK_CODES.length; localStorage.setItem(bkey("all"), JSON.stringify(pa)); }catch(e){} }
+  }
+  save();
+}
+setTimeout(function(){
+  if (bulkRunning || checking) return;
+  if (state.autoBulk){ toast("جارٍ إضافة كل القنوات وتقسيمها…"); startBulk("all"); }
+  else if (state.autoAdult){ toast("جارٍ إضافة قنوات +18…"); startBulk("adult", true); }
+}, 1500);
+if (onTV){ setFull(true); if (!current) openList(); }
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
 if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
