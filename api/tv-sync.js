@@ -4,6 +4,8 @@
 // التخزين: جدول system_state في Supabase، المفتاح tvsync_<الرمز>
 //   GET  ?code=12345678            → {channels, favs, t}
 //   POST {create:true}             → رمز جديد مع قائمة فارغة
+//   GET  ?code=…&stats=1           → أعداد القنوات لكل جهاز
+//   POST {code, stats:{device,…}}   → يحفظ أعداد القنوات لجهاز (بلا القوائم نفسها)
 //   POST {code, add, favAdd}        → يضيف القنوات والمفضّلة ويعيد القائمة كاملة (تُنشأ عند أول إضافة)
 // التطبيق يستخدم الرمز 00000000 تلقائياً؛ الحذف يبقى على كل جهاز ولا يُرسل هنا.
 // ============================================================
@@ -69,6 +71,10 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const code = str(new URL(req.url, "http://x").searchParams.get("code"), 20);
       if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
+      if (new URL(req.url, "http://x").searchParams.get("stats")) {
+        const st = await load("stats_" + code);
+        return send(200, st || { devices: {} });
+      }
       const doc = await load(code);
       return doc ? send(200, doc) : send(404, { error: "not_found" });
     }
@@ -85,6 +91,20 @@ module.exports = async (req, res) => {
 
     const code = str(b.code, 20);
     if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
+    if (b.stats && typeof b.stats === "object") {
+      const d = b.stats, id = str(d.device, 40).replace(/[^\w-]/g, "");
+      if (!id) return send(400, { error: "bad_device" });
+      const num = (v) => Math.max(0, Math.min(1e7, parseInt(v, 10) || 0));
+      const groups = {};
+      Object.keys(d.groups || {}).slice(0, 200).forEach(k => { groups[str(k, 100)] = num(d.groups[k]); });
+      const st = (await load("stats_" + code)) || { devices: {} };
+      st.devices[id] = { name: str(d.name, 40), total: num(d.total), ok: num(d.ok), bad: num(d.bad), favs: num(d.favs),
+        progress: str(d.progress, 120), groups, t: Date.now() };
+      const ids = Object.keys(st.devices).sort((a, c) => st.devices[c].t - st.devices[a].t);
+      ids.slice(10).forEach(k => delete st.devices[k]); // آخر 10 أجهزة فقط
+      await store("stats_" + code, st);
+      return send(200, { ok: true });
+    }
     const doc = (await load(code)) || { channels: [], favs: [], t: 0 }; // أول إضافة تنشئ القائمة
     doc.channels = Array.isArray(doc.channels) ? doc.channels : [];
     doc.favs = Array.isArray(doc.favs) ? doc.favs : [];

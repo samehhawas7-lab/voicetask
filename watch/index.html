@@ -1489,7 +1489,7 @@ function bulkEnd(p, msg, done){
   else { state.autoAdult = false; save(); }
   // بعد اكتمال كل القنوات تبدأ قنوات +18 تلقائياً إن وافقت عليها
   if (done && p.mode === "all" && state.autoAdult) setTimeout(function(){ startBulk("adult", true); }, 0);
-  bulkRunning = null; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn();
+  bulkRunning = null; $("doBulkStop").hidden = true; setBulkPos(p); updateBulkBtn(); reportStats(true);
   setCheck(msg + " المجموع: أُبقيت " + p.kept + " قناة تعمل، وحُذفت " + p.removed + " معطّلة.", 0);
 }
 function bulkStep(p){
@@ -1517,7 +1517,7 @@ function bulkStep(p){
         if (unchecked.length) removeIds(unchecked.map(function(c){ return c.id; })); // ما لم يُفحص بسبب الإيقاف
         p.kept += ok; p.removed += dead;
         if (!bulkStop) p.next++;
-        setBulkPos(p); bulkStep(p);
+        setBulkPos(p); reportStats(); bulkStep(p);
       }});
   }).catch(function(){
     p.next++; setBulkPos(p); bulkStep(p); // دولة بلا قائمة: ننتقل للتالية
@@ -1625,6 +1625,27 @@ $("doSyncNow").onclick = function(){ updateSync("جارٍ المزامنة…");
   updateSync(); syncNow();
 })();
 document.addEventListener("visibilitychange", function(){ if (!document.hidden) syncNow(); });
+
+// يرسل أعداد القنوات فقط (لا القوائم) ليظهر عددها على كل جهاز من خارج التطبيق
+var statsAt = 0, statsT = null;
+function deviceId(){
+  if (!state.deviceId){ state.deviceId = (onTV ? "tv-" : "phone-") + Math.random().toString(36).slice(2, 10); save(); }
+  return state.deviceId;
+}
+function reportStats(force){
+  if (!force && Date.now() - statsAt < 120000){ clearTimeout(statsT); statsT = setTimeout(function(){ reportStats(true); }, 120000); return; }
+  statsAt = Date.now();
+  var ok = 0, bad = 0, groups = {};
+  state.channels.forEach(function(c){ var h = health[c.id]; if (h === 1) ok++; else if (h === 0) bad++; var g = c.group || "بدون قسم"; groups[g] = (groups[g] || 0) + 1; });
+  var p = bulkPos("all"), len = bulkLen("all");
+  var ua = navigator.userAgent, name = onTV ? "تلفزيون" : /iPhone/.test(ua) ? "آيفون" : /iPad/.test(ua) ? "آيباد" : /Android/.test(ua) ? "أندرويد" : "متصفح";
+  fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({code: syncCode(), stats:{
+    device: deviceId(), name: name, total: state.channels.length, ok: ok, bad: bad, favs: state.favs.length, groups: groups,
+    progress: bulkRunning ? "جارٍ: " + Math.min(p.next + 1, len) + " من " + len : p.next >= len ? "اكتمل" : "متوقف عند " + p.next + " من " + len
+  }})}).catch(function(){});
+}
+setTimeout(function(){ reportStats(true); }, 5000);
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) reportStats(); });
 
 /* ---------------- رسائل قصيرة ---------------- */
 var toastT;
