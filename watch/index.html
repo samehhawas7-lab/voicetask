@@ -237,6 +237,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <button type="button" class="chip" data-tab="public">قوائم عامة</button>
       <button type="button" class="chip" data-tab="epg">دليل البرامج</button>
       <button type="button" class="chip" data-tab="manage">إدارة</button>
+      <button type="button" class="chip" data-tab="sync">مزامنة الأجهزة</button>
     </div>
     <div data-pane="url">
       <label class="field"><span>رابط قائمة M3U</span><input id="inPlUrl" type="url" placeholder="https://example.com/playlist.m3u"></label>
@@ -287,6 +288,16 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
         <button type="button" class="btn danger" id="doDelCur">حذف القناة الحالية</button>
         <button type="button" class="btn danger" id="doClear">حذف كل القنوات</button>
       </div>
+    </div>
+    <div data-pane="sync" hidden>
+      <p class="hint">اربط أجهزتك (الجوال والتلفزيون) برمز واحد: أيّ قناة تضيفها أو تحذفها بنفسك، والمفضّلة، تظهر على كل الأجهزة المرتبطة. القنوات التي يضيفها التطبيق تلقائياً موجودة أصلاً على كل جهاز.</p>
+      <p class="hint" id="syncInfo" style="color:var(--text);font-size:1.15em"></p>
+      <div id="syncOffBox">
+        <div class="row"><button type="button" class="btn primary" id="doSyncNew">إنشاء رمز مزامنة (على الجهاز الأول)</button></div>
+        <label class="field" style="margin-top:14px"><span>أو أدخل الرمز الظاهر على جهازك الآخر (8 أرقام)</span><input id="inSync" type="text" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+        <div class="row"><button type="button" class="btn primary" id="doSyncJoin">ربط هذا الجهاز</button></div>
+      </div>
+      <div class="row" id="syncOnBox"><button type="button" class="btn primary" id="doSyncNow">مزامنة الآن</button><button type="button" class="btn danger" id="doSyncOff">إلغاء الربط على هذا الجهاز</button></div>
     </div>
     <div class="status" id="addStatus"></div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="close">إغلاق</button></div>
@@ -445,8 +456,10 @@ function isPlaylistOfChannels(text){ return /#EXTINF/i.test(text) && !/#EXT-X-(T
 function addChannels(list){
   var seen = {}; state.channels.forEach(function(c){ seen[c.url] = 1; });
   var added = 0;
-  list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; } });
+  var mine = [];
+  list.forEach(function(c){ if (!seen[c.url]){ seen[c.url]=1; state.channels.push(c); added++; if (isCustom(c)) mine.push(c); } });
   save(); renderGroups(); renderList(true);
+  syncOp("add", mine.map(syncChannel));
   return added;
 }
 
@@ -706,7 +719,8 @@ function typeDigit(d){
 function toggleFav(){
   if (!current) return;
   var i = state.favs.indexOf(current.id);
-  if (i >= 0){ state.favs.splice(i,1); toast("أُزيلت من المفضّلة"); } else { state.favs.push(current.id); toast("أُضيفت إلى المفضّلة ★"); }
+  if (i >= 0){ state.favs.splice(i,1); toast("أُزيلت من المفضّلة"); syncOp("favRemove", [current.url]); }
+  else { state.favs.push(current.id); toast("أُضيفت إلى المفضّلة ★"); syncOp("favAdd", [current.url]); }
   save(); updateBar(); renderList();
 }
 var app = $("app");
@@ -926,6 +940,7 @@ $("doDemo").onclick = function(){ var n = addChannels(DEMO.map(withId)); setStat
 $("doDelCur").onclick = function(){
   if (!current) return setStatus("لا توجد قناة قيد التشغيل.", true);
   if (!confirm("حذف «" + current.name + "»؟")) return;
+  if (isCustom(current)) syncOp("remove", [current.url]);
   state.channels = state.channels.filter(function(c){ return c.id !== current.id; });
   state.favs = state.favs.filter(function(id){ return id !== current.id; });
   current = null; stopPlayer(); setOverlay(""); save(); renderGroups(); renderList(); updateBar(); updateManage();
@@ -1279,6 +1294,7 @@ function deleteDead(){
 }
 function removeIds(ids){
   var gone = {}; ids.forEach(function(id){ gone[id] = 1; });
+  syncOp("remove", state.channels.filter(function(c){ return gone[c.id] && isCustom(c); }).map(function(c){ return c.url; }));
   state.channels = state.channels.filter(function(c){ return !gone[c.id]; });
   state.favs = state.favs.filter(function(id){ return !gone[id]; });
   if (current && gone[current.id]){ current = null; stopPlayer(); setOverlay(""); updateBar(); }
@@ -1437,6 +1453,120 @@ function bulkStep(p){
 updateBulkBtn();
 // عند نجاح تشغيل قناة أو فشلها نحدّث حالتها أيضاً
 video.addEventListener("playing", function(){ if (current && health[current.id] !== 1){ health[current.id] = 1; saveHealth(); } });
+
+/* ---------------- المزامنة بين الأجهزة ---------------- */
+// القنوات التي أضافها المستخدم بنفسه (لا ما يضيفه التطبيق تلقائياً) والمفضّلة تُحفظ على الخادم برمز من 8 أرقام
+var SQKEY = "tvweb.syncq", SYNC_API = "/api/tv-sync", syncT = null, syncBusy = false;
+var AUTO_GROUPS = null;
+function isCustom(c){
+  if (!AUTO_GROUPS){
+    AUTO_GROUPS = {}; AUTO_GROUPS[ADULT_GROUP] = 1; AUTO_GROUPS["تجريبية"] = 1;
+    CAT_GROUPS.forEach(function(g){ AUTO_GROUPS[g] = 1; });
+    BULK_CODES.forEach(function(k){ AUTO_GROUPS[regionName(k)] = 1; }); // مجموعات الدول من الإضافة القديمة
+  }
+  return !AUTO_GROUPS[c.group];
+}
+function syncChannel(c){ return {name:c.name, url:c.url, group:c.group, logo:c.logo, tvgId:c.tvgId}; }
+function emptyQ(){ return {add:[], remove:[], favAdd:[], favRemove:[]}; }
+function syncQ(){ try{ return Object.assign(emptyQ(), JSON.parse(localStorage.getItem(SQKEY))); }catch(e){ return emptyQ(); } }
+function setSyncQ(q){ try{ localStorage.setItem(SQKEY, JSON.stringify(q)); }catch(e){} }
+var OPPOSITE = {add:"remove", remove:"add", favAdd:"favRemove", favRemove:"favAdd"};
+function syncOp(kind, items){
+  if (!state.sync || !items || !items.length) return;
+  var q = syncQ(), opp = OPPOSITE[kind], key = function(x){ return typeof x === "string" ? x : x.url; };
+  var set = {}; items.forEach(function(x){ set[key(x)] = 1; });
+  q[opp] = q[opp].filter(function(x){ return !set[key(x)]; });
+  q[kind] = q[kind].filter(function(x){ return !set[key(x)]; }).concat(items);
+  setSyncQ(q);
+  clearTimeout(syncT); syncT = setTimeout(syncNow, 1500);
+}
+function syncNow(cb){
+  if (!state.sync || syncBusy) return;
+  syncBusy = true;
+  var q = syncQ(), sent = {add:q.add.length, remove:q.remove.length, favAdd:q.favAdd.length, favRemove:q.favRemove.length};
+  var any = sent.add + sent.remove + sent.favAdd + sent.favRemove > 0;
+  var req = any ? fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(Object.assign({code: state.sync}, q))})
+    : fetch(SYNC_API + "?code=" + state.sync, {cache:"no-store"});
+  req.then(function(r){
+    if (r.status === 404){ throw new Error("gone"); }
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function(doc){
+    if (any){ // نحذف من الطابور ما أُرسل فقط، وما أضيف أثناء الإرسال يبقى للمرة القادمة
+      var q2 = syncQ(); Object.keys(sent).forEach(function(k){ q2[k] = q2[k].slice(sent[k]); }); setSyncQ(q2);
+    }
+    applySync(doc); syncBusy = false; updateSync("آخر مزامنة: " + new Date().toLocaleTimeString("ar"));
+    if (cb) cb(true);
+    var q3 = syncQ(); if (q3.add.length + q3.remove.length + q3.favAdd.length + q3.favRemove.length) syncT = setTimeout(syncNow, 1500);
+  }).catch(function(err){
+    syncBusy = false;
+    if (err && err.message === "gone"){ state.sync = null; save(); updateSync("الرمز لم يعد موجوداً. أنشئ رمزاً جديداً."); }
+    else updateSync("تعذّرت المزامنة الآن، ستُعاد المحاولة لاحقاً.");
+    if (cb) cb(false);
+  });
+}
+function applySync(doc){
+  var srv = {}, pend = {}, local = {}, changed = false, q = syncQ();
+  (doc.channels || []).forEach(function(c){ srv[c.url] = c; });
+  q.add.forEach(function(c){ pend[c.url] = 1; });
+  var gone = [];
+  state.channels = state.channels.filter(function(c){
+    if (isCustom(c) && !srv[c.url] && !pend[c.url]){ gone.push(c.id); return false; }
+    local[c.url] = 1; return true;
+  });
+  (doc.channels || []).forEach(function(c){ if (!local[c.url]){ state.channels.push(withId(c)); local[c.url] = 1; changed = true; } });
+  if (gone.length) changed = true;
+  var fav = {}; (doc.favs || []).forEach(function(u){ fav[u] = 1; });
+  q.favAdd.forEach(function(u){ fav[u] = 1; }); q.favRemove.forEach(function(u){ delete fav[u]; });
+  var favs = state.channels.filter(function(c){ return fav[c.url]; }).map(function(c){ return c.id; });
+  if (favs.slice().sort().join() !== state.favs.slice().sort().join()){ state.favs = favs; changed = true; }
+  if (!changed) return;
+  if (current && gone.indexOf(current.id) >= 0){ current = null; stopPlayer(); setOverlay(""); }
+  save(); renderGroups(); renderList(true); updateBar();
+}
+function linkSync(code){
+  state.sync = code; save();
+  // كل ما أضفته بنفسك على هذا الجهاز، والمفضّلة، يُرفع أولاً ثم تُجلب قائمة الأجهزة الأخرى
+  var q = emptyQ();
+  q.add = state.channels.filter(isCustom).map(syncChannel);
+  q.favAdd = state.channels.filter(function(c){ return state.favs.indexOf(c.id) >= 0; }).map(function(c){ return c.url; });
+  setSyncQ(q);
+  updateSync("جارٍ المزامنة…");
+  syncNow(function(ok){ if (ok) toast("تم ربط هذا الجهاز ✓"); });
+}
+function updateSync(msg){
+  $("syncOffBox").hidden = !!state.sync; $("syncOnBox").hidden = !state.sync;
+  $("syncInfo").innerHTML = state.sync
+    ? 'هذا الجهاز مرتبط برمز: <b style="font-size:1.6em;letter-spacing:.15em;direction:ltr;display:inline-block">' + state.sync + '</b><br>أدخل نفس الرمز على جهازك الآخر من «مزامنة الأجهزة».' + (msg ? "<br>" + esc(msg) : "")
+    : (msg ? esc(msg) : "هذا الجهاز غير مرتبط بعد.");
+}
+$("doSyncNew").onclick = function(){
+  updateSync("جارٍ إنشاء الرمز…");
+  fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"}, body:'{"create":true}'})
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){ linkSync(d.code); }, function(){ updateSync("تعذّر إنشاء الرمز. تحقّق من الإنترنت ثم أعد المحاولة."); });
+};
+$("doSyncJoin").onclick = function(){
+  var code = $("inSync").value.replace(/\D/g, "");
+  if (code.length !== 8) return updateSync("الرمز 8 أرقام.");
+  updateSync("جارٍ التحقق من الرمز…");
+  fetch(SYNC_API + "?code=" + code, {cache:"no-store"}).then(function(r){
+    if (r.status === 404) return updateSync("الرمز غير صحيح.");
+    if (!r.ok) throw new Error(r.status);
+    linkSync(code);
+  }).catch(function(){ updateSync("تعذّر الاتصال. أعد المحاولة."); });
+};
+$("doSyncNow").onclick = function(){ updateSync("جارٍ المزامنة…"); syncNow(); };
+$("doSyncOff").onclick = function(){ state.sync = null; save(); setSyncQ(emptyQ()); updateSync("أُلغي الربط. قنوات هذا الجهاز باقية كما هي."); };
+updateSync();
+// رابط فيه الرمز: ‎/watch/?s=12345678‎ يربط الجهاز مباشرة
+(function(){
+  var m = /[?&]s=(\d{8})\b/.exec(location.search);
+  if (m && state.sync !== m[1]) linkSync(m[1]);
+  else if (state.sync) syncNow();
+})();
+document.addEventListener("visibilitychange", function(){ if (!document.hidden && state.sync) syncNow(); });
 
 /* ---------------- رسائل قصيرة ---------------- */
 var toastT;

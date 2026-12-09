@@ -1,0 +1,113 @@
+// ============================================================
+// تلفزيون الويب: مزامنة القنوات المضافة والمفضّلة بين أجهزة المستخدم
+// المسار: /api/tv-sync
+// التخزين: جدول system_state في Supabase، المفتاح tvsync_<الرمز>
+//   GET  ?code=12345678            → {channels, favs, t}
+//   POST {create:true}             → رمز جديد مع قائمة فارغة
+//   POST {code, add, remove, favAdd, favRemove} → يطبّق التغييرات ويعيد القائمة كاملة
+// الرمز (8 أرقام) هو ما يربط الأجهزة ببعضها؛ لا حسابات ولا بيانات شخصية.
+// ============================================================
+
+"use strict";
+const https = require("https");
+const crypto = require("crypto");
+
+const MAX_CHANNELS = 6000;
+const MAX_BYTES = 3 * 1024 * 1024;
+
+function supabase(method, pathAndQuery, bodyObj, prefer) {
+  const url = new URL(`${process.env.SUPABASE_URL}/rest/v1/${pathAndQuery}`);
+  const body = bodyObj ? JSON.stringify(bodyObj) : null;
+  return new Promise((resolve, reject) => {
+    const req = https.request({
+      hostname: url.hostname, path: url.pathname + url.search, method,
+      headers: { "Content-Type": "application/json", apikey: process.env.SUPABASE_KEY,
+        Authorization: `Bearer ${process.env.SUPABASE_KEY}`, Prefer: prefer || "return=representation" }
+    }, (res) => {
+      let d = ""; res.on("data", c => d += c);
+      res.on("end", () => {
+        if (res.statusCode >= 400) return reject(new Error(`Supabase ${res.statusCode}`));
+        try { resolve(d ? JSON.parse(d) : []); } catch (e) { resolve([]); }
+      });
+    });
+    req.on("error", reject); if (body) req.write(body); req.end();
+  });
+}
+const keyOf = (code) => "tvsync_" + code;
+async function load(code) {
+  const r = await supabase("GET", `system_state?key=eq.${encodeURIComponent(keyOf(code))}&select=value`);
+  if (!r.length) return null;
+  try { return JSON.parse(r[0].value); } catch (e) { return { channels: [], favs: [], t: 0 }; }
+}
+async function store(code, doc) {
+  await supabase("POST", "system_state", { key: keyOf(code), value: JSON.stringify(doc) }, "resolution=merge-duplicates,return=minimal");
+}
+
+const str = (v, n) => String(v == null ? "" : v).slice(0, n);
+function cleanChannel(c) {
+  if (!c || typeof c !== "object") return null;
+  const url = str(c.url, 2000);
+  if (!/^https?:\/\//i.test(url)) return null;
+  return { name: str(c.name, 200) || "قناة", url, group: str(c.group, 100), logo: str(c.logo, 1000), tvgId: str(c.tvgId, 200) };
+}
+const urls = (a) => (Array.isArray(a) ? a : []).map(u => str(u, 2000)).filter(Boolean);
+
+function readBody(req) {
+  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  return new Promise((resolve) => {
+    let d = "", size = 0;
+    req.on("data", c => { size += c.length; if (size <= MAX_BYTES) d += c; });
+    req.on("end", () => { try { resolve(JSON.parse(d || "{}")); } catch (e) { resolve({}); } });
+  });
+}
+
+module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const send = (status, obj) => { res.statusCode = status; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.end(JSON.stringify(obj)); };
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) return send(500, { error: "storage_not_configured" });
+  try {
+    if (req.method === "GET") {
+      const code = str(new URL(req.url, "http://x").searchParams.get("code"), 20);
+      if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
+      const doc = await load(code);
+      return doc ? send(200, doc) : send(404, { error: "not_found" });
+    }
+    if (req.method !== "POST") return send(405, { error: "method" });
+    const b = await readBody(req);
+
+    if (b.create) {
+      let code, tries = 0;
+      do { code = String(crypto.randomInt(10000000, 100000000)); tries++; } while (tries < 5 && await load(code));
+      const doc = { channels: [], favs: [], t: Date.now() };
+      await store(code, doc);
+      return send(200, Object.assign({ code }, doc));
+    }
+
+    const code = str(b.code, 20);
+    if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
+    const doc = await load(code);
+    if (!doc) return send(404, { error: "not_found" });
+    doc.channels = Array.isArray(doc.channels) ? doc.channels : [];
+    doc.favs = Array.isArray(doc.favs) ? doc.favs : [];
+
+    const gone = new Set(urls(b.remove));
+    if (gone.size) doc.channels = doc.channels.filter(c => !gone.has(c.url));
+    const have = new Set(doc.channels.map(c => c.url));
+    (Array.isArray(b.add) ? b.add : []).forEach(c => {
+      c = cleanChannel(c);
+      if (c && !have.has(c.url) && doc.channels.length < MAX_CHANNELS) { have.add(c.url); doc.channels.push(c); }
+    });
+    const favOut = new Set(urls(b.favRemove));
+    const favs = doc.favs.filter(u => !favOut.has(u));
+    urls(b.favAdd).forEach(u => { if (favs.indexOf(u) < 0) favs.push(u); });
+    doc.favs = favs.slice(0, MAX_CHANNELS);
+    doc.t = Date.now();
+
+    if (JSON.stringify(doc).length > MAX_BYTES) return send(413, { error: "too_large" });
+    await store(code, doc);
+    return send(200, doc);
+  } catch (e) {
+    console.error("tv-sync:", e.message);
+    return send(502, { error: "storage_error" });
+  }
+};
