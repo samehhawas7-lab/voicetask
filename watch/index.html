@@ -105,6 +105,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:6px 0 4px}
 kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;font-family:inherit;font-size:13px;white-space:nowrap}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 18px;z-index:20;transition:opacity .3s}
+/* ---------- شاشة العدد ---------- */
+.stotal{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.stotal div{flex:1;min-width:90px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stotal b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.stotal span{font-size:12px;color:var(--muted)}
+.sgrid{max-height:50vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+.sgrid button{display:flex;width:100%;justify-content:space-between;gap:10px;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px;text-align:start}
+.sgrid button:last-child{border-bottom:0}
+.sgrid button:hover,.sgrid button:focus{background:var(--accent-soft);outline:none}
+.sgrid .n{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+html.tv .stotal b{font-size:3vw}
+html.tv .stotal span,html.tv .sgrid .n{font-size:1.3vw}
+html.tv .sgrid button{font-size:1.6vw;padding:.8vw 1.2vw}
 /* ---------- دليل البرامج ---------- */
 .gp .now{color:var(--text);opacity:.85}
 .pg{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
@@ -203,6 +216,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <h1>تلفزيون</h1>
       <button class="iconbtn" id="btnAdd" title="إضافة قنوات">＋</button>
       <button class="iconbtn" id="btnCheck" title="فحص القنوات">✓</button>
+      <button class="iconbtn" id="btnStats" title="عدد القنوات">📊</button>
       <button class="iconbtn" id="btnHelp" title="الاختصارات">؟</button>
     </div>
     <div class="search"><input id="q" type="search" placeholder="ابحث عن قناة…" autocomplete="off"></div>
@@ -319,6 +333,16 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
   </form>
 </dialog>
 
+<dialog id="dlgStats">
+  <form class="dlg" method="dialog">
+    <h2>عدد القنوات</h2>
+    <div class="stotal" id="sTotal"></div>
+    <p class="hint" id="sProgress"></p>
+    <div class="sgrid" id="sGroups"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" value="close">إغلاق</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgHelp">
   <form class="dlg" method="dialog">
     <h2>التحكّم بالريموت أو لوحة المفاتيح</h2>
@@ -336,6 +360,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <kbd>L</kbd><span>آخر قناة شوهدت</span>
       <kbd>G / Guide</kbd><span>دليل البرامج للقناة المحدّدة (◀ ▶ لتغيير القناة)</span>
       <kbd>I</kbd><span>معلومات البرنامج الحالي والتالي</span>
+      <kbd>C / 📊</kbd><span>عدد القنوات في كل قسم</span>
       <kbd>🔴 أحمر</kbd><span>إضافة/إزالة من المفضّلة</span>
       <kbd>🟢 أخضر</kbd><span>عرض المفضّلة / كل القنوات</span>
       <kbd>🟡 أصفر</kbd><span>دليل البرامج</span>
@@ -809,6 +834,7 @@ document.addEventListener("keydown", function(e){
   else if (k === "s" || k === "S"){ toggleFav(); }
   else if (k === "l" || k === "L"){ var p = byId(state.prev); if (p) play(p); }
   else if (k === "i" || k === "I" || k === "Info"){ showOsd(); }
+  else if (k === "c" || k === "C"){ openStats(); }
   else if (k === "g" || k === "G" || k === "Guide"){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); }
 });
 $("q").addEventListener("input", function(){ sel = 0; renderList(); });
@@ -842,7 +868,7 @@ function spatial(k, scope){
   });
   if (best){ best.focus(); if (best.scrollIntoView) best.scrollIntoView({block:"nearest"}); }
 }
-["dlgAdd","dlgHelp","dlgGuide"].forEach(function(id){
+["dlgAdd","dlgHelp","dlgGuide","dlgStats"].forEach(function(id){
   var d = $(id);
   d.addEventListener("keydown", function(e){
     var k = e.key, code = e.keyCode, t = e.target;
@@ -879,6 +905,34 @@ resetPageZoom();
 applyFit();
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
 $("btnHelp").onclick = function(){ $("dlgHelp").showModal(); };
+/* ---------------- شاشة العدد ---------------- */
+function openStats(){
+  var tot = state.channels.length, ok = 0, bad = 0, groups = {}, order = [];
+  state.channels.forEach(function(c){
+    var h = health[c.id]; if (h === 1) ok++; else if (h === 0) bad++;
+    var g = c.group || "بدون قسم";
+    if (!groups[g]){ groups[g] = {n:0, ok:0}; order.push(g); } groups[g].n++; if (h === 1) groups[g].ok++;
+  });
+  var box = function(n, t){ return '<div><b>' + n.toLocaleString("ar") + '</b><span>' + t + '</span></div>'; };
+  $("sTotal").innerHTML = box(tot, "كل القنوات") + box(ok, "تعمل (مفحوصة)") + box(tot - ok - bad, "لم تُفحص بعد") + box(state.favs.length, "المفضّلة");
+  var p = bulkPos("all"), len = bulkLen("all");
+  $("sProgress").textContent = bulkRunning ? "التنزيل التلقائي جارٍ: " + Math.min(p.next + 1, len) + " من " + len + " قائمة." :
+    p.next >= len ? "اكتمل التنزيل التلقائي" + (state.bulkDoneAt ? " (" + new Date(state.bulkDoneAt).toLocaleDateString("ar") + ")" : "") + "، ويتجدّد كل أسبوع." :
+    p.next > 0 ? "التنزيل التلقائي متوقف عند " + p.next + " من " + len + " قائمة، ويكمل عند فتح التطبيق." : "";
+  var keys = groupsOf(); order.forEach(function(g){ if (keys.indexOf(g) < 0) keys.push(g); });
+  var list = $("sGroups"); list.innerHTML = "";
+  keys.forEach(function(g){
+    if (!groups[g]) return;
+    var b = document.createElement("button"); b.type = "button";
+    b.innerHTML = '<span></span><span class="n"></span>';
+    b.firstChild.textContent = g;
+    b.lastChild.textContent = groups[g].n.toLocaleString("ar") + " قناة" + (groups[g].ok ? " · " + groups[g].ok.toLocaleString("ar") + " تعمل" : "");
+    b.onclick = function(){ $("dlgStats").close(); if (isFull()) openList(); setGroup(g); };
+    list.appendChild(b);
+  });
+  $("dlgStats").showModal();
+}
+$("btnStats").onclick = openStats;
 $("btnAdd").onclick = function(){ setStatus(""); updateManage(); $("dlgAdd").showModal(); };
 $("stage").addEventListener("click", function(e){
   if (e.target.closest && e.target.closest(".bar")) return;
