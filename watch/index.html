@@ -62,26 +62,26 @@ button{cursor:pointer}
 .stage{position:relative;background:#000;min-width:0;min-height:0}
 video{width:100%;height:100%;background:#000;display:block;object-fit:contain}
 video.fill{object-fit:cover}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}
+.overlay{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}
 .msg{background:rgba(10,13,19,.85);border:1px solid var(--line);border-radius:14px;padding:18px 22px;max-width:520px;line-height:1.8;pointer-events:auto}
 .msg.err{border-color:var(--bad)}
 .msg b{display:block;font-size:18px;margin-bottom:4px}
 .msg .tech{display:block;margin-top:8px;font-size:12px;color:var(--muted);direction:ltr;font-family:ui-monospace,Menlo,monospace}
 .spinner{width:46px;height:46px;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.osd{position:absolute;top:20px;inset-inline-start:20px;background:rgba(10,13,19,.82);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;transition:opacity .3s;pointer-events:none;max-width:70%}
+.osd{position:absolute;top:20px;right:20px;inset-inline-start:20px;background:rgba(10,13,19,.82);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;transition:opacity .3s;pointer-events:none;max-width:70%}
 .osd .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
 .osd .t{font-size:18px}
 .osd .s{font-size:13px;color:var(--muted)}
 .osd.hide{opacity:0}
-.numbuf{position:absolute;top:20px;inset-inline-end:20px;font-size:54px;font-weight:700;background:rgba(10,13,19,.82);border-radius:14px;padding:4px 20px;font-variant-numeric:tabular-nums}
-.bar{position:absolute;bottom:0;inset-inline:0;display:flex;gap:8px;align-items:center;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75));transition:opacity .3s}
+.numbuf{position:absolute;top:20px;left:20px;inset-inline-end:20px;font-size:54px;font-weight:700;background:rgba(10,13,19,.82);border-radius:14px;padding:4px 20px;font-variant-numeric:tabular-nums}
+.bar{position:absolute;bottom:0;left:0;right:0;inset-inline:0;z-index:3;display:flex;gap:8px;align-items:center;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75));transition:opacity .3s}
 .bar .title{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stage.idle .bar{opacity:0}
 /* ---------- وضع التلفزيون (القائمة مخفية) ---------- */
 .app.full{grid-template-columns:1fr}
 .app.full .side{display:none}
-.app.full.listopen .side{display:flex;position:fixed;inset-block:0;inset-inline-start:0;width:380px;z-index:5;box-shadow:0 0 40px rgba(0,0,0,.6)}
+.app.full.listopen .side{display:flex;position:fixed;top:0;bottom:0;right:0;inset-block:0;inset-inline-start:0;width:380px;z-index:5;box-shadow:0 0 40px rgba(0,0,0,.6)}
 /* ---------- النوافذ ---------- */
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:min(560px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -162,13 +162,17 @@ html.tv .gp{font-size:1.3vw}
 html.tv .star,html.tv .hl{font-size:1.4vw;width:1.8vw}
 html.tv .checkbar{margin:0 2vw 1vh;font-size:1.3vw}
 html.tv .checkbar .btn{font-size:1.3vw}
-html.tv .bar{display:none}
-html.tv .osd{top:5vh;inset-inline-start:4vw;padding:1.2vw 1.6vw;border-radius:1vw;max-width:60vw}
+html.tv .bar{padding:2vh 3vw;gap:1vw}
+html.tv .bar .title{font-size:1.8vw}
+html.tv .bar .iconbtn{width:4.6vw;height:4.6vw;font-size:2.2vw;border-radius:1vw}
+html.tv #btnList{width:auto;padding:0 1.4vw;font-size:1.8vw}
+#btnList{width:auto;padding:0 10px;white-space:nowrap}
+html.tv .osd{top:5vh;right:4vw;inset-inline-start:4vw;padding:1.2vw 1.6vw;border-radius:1vw;max-width:60vw}
 html.tv .osd .big{font-size:3.4vw}
 html.tv .osd .t{font-size:2.2vw}
 html.tv .osd .s,html.tv .osd .ep{font-size:1.5vw}
 html.tv .osd .pg{width:22vw;height:.5vw}
-html.tv .numbuf{top:5vh;inset-inline-end:4vw;font-size:6vw}
+html.tv .numbuf{top:5vh;left:4vw;inset-inline-end:4vw;font-size:6vw}
 html.tv .msg{font-size:1.7vw;max-width:60vw;padding:2vw 2.5vw}
 html.tv .msg b{font-size:2.2vw}
 html.tv .msg .tech{font-size:1.1vw}
@@ -218,7 +222,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <button class="iconbtn" id="btnNext" title="القناة التالية">▼</button>
       <button class="iconbtn" id="btnGuide" title="دليل البرامج">📅</button>
       <button class="iconbtn" id="btnFav" title="مفضّلة">☆</button>
-      <button class="iconbtn" id="btnList" title="القائمة">☰</button>
+      <button class="iconbtn" id="btnList" title="القنوات">☰ القنوات</button>
       <button class="iconbtn" id="btnFit" title="حجم الصورة: كاملة / تعبئة الشاشة">⤢</button>
       <button class="iconbtn" id="btnFull" title="ملء الشاشة">⛶</button>
     </div>
@@ -735,7 +739,11 @@ function setFull(on){
 }
 document.addEventListener("fullscreenchange", function(){ if (!onTV && !document.fullscreenElement && isFull()) app.classList.remove("full","listopen"); });
 function openList(){ if (isFull()){ app.classList.add("listopen"); if (current && view.indexOf(current)>=0){ sel = view.indexOf(current); } renderList(); } }
-function closeList(){ app.classList.remove("listopen"); }
+var listHint = false;
+function closeList(){
+  app.classList.remove("listopen");
+  if (onTV && !listHint){ listHint = true; setTimeout(function(){ toast("لعرض القنوات: اضغط OK أو «رجوع»"); }, 1200); }
+}
 
 /* ---------------- لوحة المفاتيح والريموت ---------------- */
 document.addEventListener("keydown", function(e){
@@ -869,7 +877,11 @@ applyFit();
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
 $("btnHelp").onclick = function(){ $("dlgHelp").showModal(); };
 $("btnAdd").onclick = function(){ setStatus(""); updateManage(); $("dlgAdd").showModal(); };
-$("video").addEventListener("click", function(){ if (isFull() && app.classList.contains("listopen")) closeList(); });
+$("stage").addEventListener("click", function(e){
+  if (e.target.closest && e.target.closest(".bar")) return;
+  if (isFull() && app.classList.contains("listopen")) closeList();
+  else if (isFull() && (onTV || e.target !== video)) openList();
+});
 
 /* ---------------- نافذة الإضافة ---------------- */
 document.querySelectorAll("[data-tab]").forEach(function(b){
