@@ -270,7 +270,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
     <div data-pane="public" hidden>
       <p class="hint">قوائم عامة من مشروع iptv-org يجمعها متطوّعون من بثّ متاح للعامة. بعد الإضافة يفحص التطبيق القنوات الجديدة من جهازك ويحذف المعطّلة تلقائياً. الفحص يستغرق دقائق حسب عدد القنوات.</p>
       <div class="row" id="publicBtns"></div>
-      <p class="hint" style="margin-top:16px">«كل القنوات» يضيف قنوات كل الدول (حوالي 10 آلاف، بدون قنوات البالغين) دولةً بعد دولة: يفحص كل دولة ويحذف معطّلاتها ثم ينتقل للتالية. قد يستغرق ساعات، ويمكنك إيقافه ثم متابعته لاحقاً من حيث توقّف.</p>
+      <p class="hint" style="margin-top:16px">«كل القنوات» يعمل تلقائياً: يضيف قنوات كل الدول، ثم كل القنوات الناطقة بالعربية والقنوات بلا دولة وكل قنوات الأفلام (بدون قنوات البالغين)، ويعيد البحث عن قنوات جديدة كل أسبوع: يفحص كل دولة ويحذف معطّلاتها ثم ينتقل للتالية. قد يستغرق ساعات، ويمكنك إيقافه ثم متابعته لاحقاً من حيث توقّف.</p>
       <div class="row"><button type="button" class="btn primary" id="doBulk">كل القنوات</button></div>
       <p class="hint" style="margin-top:16px">«قنوات +18 فقط» يمرّ على نفس قوائم الدول ويضيف قنوات البالغين وحدها في مجموعة «+18»، ولا يضيف غيرها. «كل القنوات» لا يضيف أيّ قناة للبالغين.</p>
       <div class="row"><button type="button" class="btn" id="doBulkAdult">قنوات +18 فقط</button></div>
@@ -1378,13 +1378,16 @@ var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so d
   "pg ph pl pr py ro rs ru rw se sg si sk sl sm sn sr st sv sx td tg th tj tl tm tt tw tz ua ug uy uz va vc ve vg vi vn " +
   "ws xk yt za zm zw int").split(" ");
 // إضافةً للدول: قائمة كل قنوات الأفلام، وقائمة قنوات البالغين كاملة
-var EXTRA = {all:[["movies","أفلام عالمية"]], adult:[["xxx","+18"]]};
+// بعد الدول: كل القنوات الناطقة بالعربية (من أي دولة)، والقنوات بلا دولة، وكل قنوات الأفلام
+var EXTRA = {all:[["languages/ara","القنوات العربية","sa"], ["countries/undefined","قنوات بلا دولة","int"], ["categories/movies","أفلام عالمية","int"]], adult:[["categories/xxx","+18","int"]]};
+var EXTRA_V = 2, REFRESH_DAYS = 7;
 function bulkLen(mode){ return BULK_CODES.length + EXTRA[mode].length; }
 function bulkSrc(mode, i){
-  if (mode === "adult"){ if (i === 0) return {url:"https://iptv-org.github.io/iptv/categories/xxx.m3u", code:"int", name:"+18"}; i--; }
+  var e;
+  if (mode === "adult"){ if (i === 0){ e = EXTRA.adult[0]; return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]}; } i--; }
   if (i < BULK_CODES.length) return {url:"https://iptv-org.github.io/iptv/countries/" + BULK_CODES[i] + ".m3u", code:BULK_CODES[i], name:regionName(BULK_CODES[i])};
-  var e = EXTRA.all[i - BULK_CODES.length];
-  return {url:"https://iptv-org.github.io/iptv/categories/" + e[0] + ".m3u", code:"int", name:e[1]};
+  e = EXTRA.all[i - BULK_CODES.length];
+  return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]};
 }
 var bulkStop = false, bulkRunning = null; // null أو "all" أو "adult"
 var BULK_BTN = {all:"doBulk", adult:"doBulkAdult"}, BULK_NAME = {all:"كل القنوات", adult:"قنوات +18 فقط"};
@@ -1420,7 +1423,7 @@ $("doBulk").onclick = function(){ startBulk("all"); };
 $("doBulkAdult").onclick = function(){ startBulk("adult"); };
 $("doBulkStop").onclick = function(){ bulkStop = true; $("doBulkStop").hidden = true; setCheck("جارٍ الإيقاف بعد القنوات قيد الفحص…"); };
 function bulkEnd(p, msg, done){
-  if (p.mode === "all"){ state.autoBulk = false; save(); }
+  if (p.mode === "all"){ state.autoBulk = false; if (done) state.bulkDoneAt = Date.now(); save(); }
   else { state.autoAdult = false; save(); }
   // بعد اكتمال كل القنوات تبدأ قنوات +18 تلقائياً إن وافقت عليها
   if (done && p.mode === "all" && state.autoAdult) setTimeout(function(){ startBulk("adult", true); }, 0);
@@ -1591,10 +1594,27 @@ if (state.moviesV !== 1){ // من أكمل الإضافة سابقاً: تُضا
 if (state.adultV !== 1){
   state.adultV = 1;
   if (confirm("هل تريد إضافة قنوات البالغين (+18) أيضاً في قسم منفصل؟\nاضغط «موافق» فقط إن كان عمرك 18 سنة أو أكثر.")){
-    state.autoAdult = true;
+    state.autoAdult = true; state.adultOn = true;
     try{ localStorage.setItem(bkey("adult"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
     if (!state.autoBulk){ state.autoBulk = true; try{ var pa = bulkPos("all"); if (pa.next >= bulkLen("all")) pa.next = BULK_CODES.length; localStorage.setItem(bkey("all"), JSON.stringify(pa)); }catch(e){} }
   }
+  save();
+}
+// قوائم إضافية جديدة لمن أكمل الإضافة سابقاً: تُكمَل من بعد الدول
+if (state.extraV !== EXTRA_V){
+  state.extraV = EXTRA_V;
+  if (!state.autoBulk && bulkPos("all").next >= BULK_CODES.length){
+    state.autoBulk = true; try{ localStorage.setItem(bkey("all"), JSON.stringify(Object.assign(bulkPos("all"), {next:BULK_CODES.length}))); }catch(e){}
+  }
+  save();
+}
+// كل أسبوع: تُعاد الإضافة تلقائياً لجلب القنوات الجديدة (القنوات الموجودة لا تُفحص من جديد)
+if (!state.autoBulk && !state.autoAdult && state.bulkDoneAt && Date.now() - state.bulkDoneAt > REFRESH_DAYS * 864e5){
+  state.autoBulk = true; state.autoAdult = !!state.adultOn;
+  try{
+    localStorage.setItem(bkey("all"), JSON.stringify({next:0, kept:0, removed:0}));
+    if (state.adultOn) localStorage.setItem(bkey("adult"), JSON.stringify({next:0, kept:0, removed:0}));
+  }catch(e){}
   save();
 }
 setTimeout(function(){
