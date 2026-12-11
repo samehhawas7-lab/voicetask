@@ -6,7 +6,9 @@
 //   POST {create:true}             → رمز جديد مع قائمة فارغة
 //   GET  ?code=…&stats=1           → أعداد القنوات لكل جهاز
 //   GET  ?code=…&list=<جهاز>       → أسماء قنوات الجهاز وأقسامها وحالتها (بلا الروابط)
-//   POST {code, stats:{device,…,list}} → يحفظ أعداد قنوات الجهاز وقائمته
+//   POST {code, stats:{device,…,list}, replaces} → يحفظ أعداد قنوات الجهاز وقائمته
+//                                    (replaces: معرّف قديم للجهاز نفسه يُحذف من الإحصائيات)
+// الأجهزة التي لم ترسل منذ أكثر من يومين تُحذف من الإحصائيات مع قوائمها.
 //   POST {code, add, favAdd}        → يضيف القنوات والمفضّلة ويعيد القائمة كاملة (تُنشأ عند أول إضافة)
 // التطبيق يستخدم الرمز 00000000 تلقائياً؛ الحذف يبقى على كل جهاز ولا يُرسل هنا.
 // ============================================================
@@ -17,6 +19,7 @@ const crypto = require("crypto");
 
 const MAX_CHANNELS = 6000;
 const MAX_BYTES = 3 * 1024 * 1024;
+const STALE_MS = 2 * 864e5; // جهاز لم يرسل منذ يومين يُعدّ قديماً
 
 function supabase(method, pathAndQuery, bodyObj, prefer) {
   const url = new URL(`${process.env.SUPABASE_URL}/rest/v1/${pathAndQuery}`);
@@ -27,9 +30,12 @@ function supabase(method, pathAndQuery, bodyObj, prefer) {
       headers: { "Content-Type": "application/json", apikey: process.env.SUPABASE_KEY,
         Authorization: `Bearer ${process.env.SUPABASE_KEY}`, Prefer: prefer || "return=representation" }
     }, (res) => {
-      let d = ""; res.on("data", c => d += c);
+      // نجمع البايتات ثم نفكّ الترميز مرة واحدة: فكّ كل جزء وحده يكسر الحرف العربي
+      // الذي يقع على حدّ بين جزأين (كان يظهر قسم «أفلا��» بجانب «أفلام»)
+      const parts = []; res.on("data", c => parts.push(c));
       res.on("end", () => {
         if (res.statusCode >= 400) return reject(new Error(`Supabase ${res.statusCode}`));
+        const d = Buffer.concat(parts).toString("utf8");
         try { resolve(d ? JSON.parse(d) : []); } catch (e) { resolve([]); }
       });
     });
@@ -45,6 +51,17 @@ async function load(code) {
 async function store(code, doc) {
   await supabase("POST", "system_state", { key: keyOf(code), value: JSON.stringify(doc) }, "resolution=merge-duplicates,return=minimal");
 }
+async function drop(code) {
+  await supabase("DELETE", `system_state?key=eq.${encodeURIComponent(keyOf(code))}`, null, "return=minimal");
+}
+// يحذف الأجهزة القديمة (ومعرّفاتها المستبدلة) ويعيد معرّفاتها لحذف قوائمها
+function prune(st, extra) {
+  const gone = [], now = Date.now();
+  Object.keys(st.devices || {}).forEach(k => {
+    if (extra.indexOf(k) >= 0 || now - (st.devices[k].t || 0) > STALE_MS) { delete st.devices[k]; gone.push(k); }
+  });
+  return gone;
+}
 
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);
 function cleanChannel(c) {
@@ -58,9 +75,9 @@ const urls = (a) => (Array.isArray(a) ? a : []).map(u => str(u, 2000)).filter(Bo
 function readBody(req) {
   if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
   return new Promise((resolve) => {
-    let d = "", size = 0;
-    req.on("data", c => { size += c.length; if (size <= MAX_BYTES) d += c; });
-    req.on("end", () => { try { resolve(JSON.parse(d || "{}")); } catch (e) { resolve({}); } });
+    const parts = []; let size = 0;
+    req.on("data", c => { size += c.length; if (size <= MAX_BYTES) parts.push(c); });
+    req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(parts).toString("utf8") || "{}")); } catch (e) { resolve({}); } });
   });
 }
 
@@ -84,8 +101,9 @@ module.exports = async (req, res) => {
         return l ? send(200, l) : send(404, { error: "not_found" });
       }
       if (sp.get("stats")) {
-        const st = await load("stats_" + code);
-        return send(200, st || { devices: {} });
+        const st = (await load("stats_" + code)) || { devices: {} };
+        prune(st, []); // العرض بلا الأجهزة القديمة (الحذف الفعلي عند الإرسال القادم)
+        return send(200, st);
       }
       const doc = await load(code);
       return doc ? send(200, doc) : send(404, { error: "not_found" });
@@ -111,10 +129,13 @@ module.exports = async (req, res) => {
       Object.keys(d.groups || {}).slice(0, 200).forEach(k => { groups[str(k, 100)] = num(d.groups[k]); });
       const st = (await load("stats_" + code)) || { devices: {} };
       st.devices[id] = { name: str(d.name, 40), total: num(d.total), ok: num(d.ok), bad: num(d.bad), favs: num(d.favs),
-        progress: str(d.progress, 120), groups, t: Date.now() };
+        progress: str(d.progress, 120), diag: str(d.diag, 200), groups, t: Date.now() };
+      const old = (Array.isArray(b.replaces) ? b.replaces : [b.replaces]).map(v => str(v, 40).replace(/[^\w-]/g, "")).filter(v => v && v !== id);
+      const gone = prune(st, old);
       const ids = Object.keys(st.devices).sort((a, c) => st.devices[c].t - st.devices[a].t);
-      ids.slice(10).forEach(k => delete st.devices[k]); // آخر 10 أجهزة فقط
+      ids.slice(10).forEach(k => { delete st.devices[k]; gone.push(k); }); // آخر 10 أجهزة فقط
       await store("stats_" + code, st);
+      for (const k of gone) { try { await drop("list_" + code + "_" + k); } catch (e) {} }
       if (Array.isArray(d.list)) {
         const list = d.list.slice(0, 30000).map(r => Array.isArray(r) ? [str(r[0], 120), str(r[1], 60), r[2] === 1 ? 1 : r[2] === 0 ? 0 : null] : null).filter(Boolean);
         await store("list_" + code + "_" + id, { name: str(d.name, 40), t: Date.now(), list });
