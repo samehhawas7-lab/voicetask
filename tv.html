@@ -372,10 +372,10 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;
 .field{margin-bottom:18px}.field:last-child{margin-bottom:0}
 .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
 .row{display:flex;gap:8px}.row input{flex:1;min-width:0}
-input[type=text]{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+input[type=text],input[type=search]{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
   color:var(--text);padding:13px 14px;font-size:16px;font-family:inherit;width:100%;outline:none;
   direction:ltr;text-align:right}
-input[type=text]:focus{border-color:var(--accent)}
+input[type=text]:focus,input[type=search]:focus{border-color:var(--accent)}
 input::placeholder{color:#5c6579}
 .hint{font-size:11.5px;color:var(--muted);margin:8px 0 0;line-height:1.7}
 /* ---------- القسم الإسلاميّ ---------- */
@@ -503,6 +503,25 @@ input::placeholder{color:#5c6579}
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+/* تلفزيون الويب */
+.wt-row{display:flex;gap:8px;margin:0 0 10px}
+.wt-row .key{flex:1;height:48px;font-size:14px}
+.wt-colors .key{border-top:4px solid var(--c);font-size:12.5px}
+.wt-groups{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.wt-groups::-webkit-scrollbar{display:none}
+.wt-groups button{white-space:nowrap;background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px}
+.wt-groups button.on{background:var(--accent,#3d8bfd);border-color:transparent;color:#fff}
+.wt-list{max-height:52vh;overflow-y:auto;border:1px solid var(--line);border-radius:14px;margin-top:6px}
+.wt-list:empty{display:none}
+.wt-list button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);padding:11px 12px;font:inherit;text-align:start}
+.wt-list button:last-child{border-bottom:0}
+.wt-list button:active{background:var(--surface-2)}
+.wt-list .n{min-width:44px;color:var(--muted,#8b97ab);font-variant-numeric:tabular-nums;font-size:13px}
+.wt-list .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wt-list .g{color:var(--muted,#8b97ab);font-size:12px;white-space:nowrap}
+.wt-list .bad .t{text-decoration:line-through;opacity:.6}
+.wt-num{display:flex;gap:8px;margin-top:12px}
+.wt-num input{flex:1}
 .tile{background:var(--surface-2);border:1px solid var(--line);border-radius:20px;
   padding:20px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;
   color:var(--text);font-family:inherit;cursor:pointer;position:relative;
@@ -639,6 +658,9 @@ input::placeholder{color:#5c6579}
       <i class="pip"></i>
       <svg><use href="#i-dish"></use></svg><b>غسالة الأطباق</b><small>سامسونج</small>
     </button>
+    <button class="tile" data-go="dev-webtv" style="grid-column:1/-1">
+      <svg><use href="#i-tv"></use></svg><b>تلفزيون الويب</b><small>القنوات على شاشة التلفزيون · بحث وتحكّم</small>
+    </button>
     <button class="tile" data-go="dev-islam" style="grid-column:1/-1">
       <svg><use href="#i-islam"></use></svg><b>إسلامي</b><small>المصحف · الأذكار · المواقيت · القبلة</small>
     </button>
@@ -653,6 +675,60 @@ input::placeholder{color:#5c6579}
       <i class="pip" id="pipMaint"></i>
       <svg><use href="#i-tool"></use></svg><b>الصيانة والأوامر</b><small>حالة الخادم وأوامره</small>
     </button>
+  </div>
+</section>
+
+<!-- ===== تلفزيون الويب: التحكّم في تطبيق القنوات المفتوح على شاشة التلفزيون ===== -->
+<section class="screen" id="dev-webtv" data-title="تلفزيون الويب" data-sub="—">
+  <div class="panel">
+    <h2 class="panel-title">على شاشة التلفزيون</h2>
+    <p class="hint" id="wtStatus" style="text-align:start"></p>
+    <button class="btn wide" id="wtOpen">افتح تلفزيون الويب على التلفزيون</button>
+    <button class="btn ghost wide" id="wtConnect" hidden style="margin-top:8px">توصيل التلفزيون أولاً</button>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">التحكّم</h2>
+    <div class="wt-row">
+      <button class="key" data-btn="CHANNELUP">CH ＋</button>
+      <button class="key" data-btn="BACK">القائمة / رجوع</button>
+      <button class="key" data-btn="CHANNELDOWN">CH －</button>
+    </div>
+    <div class="dpad">
+      <button class="dpad-btn up"    data-btn="UP"    aria-label="فوق"></button>
+      <button class="dpad-btn down"  data-btn="DOWN"  aria-label="تحت"></button>
+      <button class="dpad-btn left"  data-btn="LEFT"  aria-label="يسار"></button>
+      <button class="dpad-btn right" data-btn="RIGHT" aria-label="يمين"></button>
+      <button class="dpad-ok"        data-btn="ENTER">OK</button>
+    </div>
+    <div class="wt-row wt-colors">
+      <button class="key" data-btn="RED"    style="--c:#e5484d">★ مفضّلة</button>
+      <button class="key" data-btn="GREEN"  style="--c:#30a46c">المفضّلة / الكل</button>
+      <button class="key" data-btn="YELLOW" style="--c:#f5b301">الدليل</button>
+      <button class="key" data-btn="BLUE"   style="--c:#3d8bfd">حجم الصورة</button>
+    </div>
+    <div class="wt-row">
+      <button class="key" data-cmd="volDown" data-repeat>🔉 －</button>
+      <button class="key" data-cmd="mute">🔇</button>
+      <button class="key" data-cmd="volUp" data-repeat>🔊 ＋</button>
+      <button class="key" data-btn="INFO">ما يُعرض</button>
+    </div>
+    <p class="hint">الأسهم يمين ويسار داخل القائمة تنقّل بين الأقسام · رجوع مرتين للخروج</p>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">اختر قناة</h2>
+    <div class="row" style="gap:8px">
+      <input id="wtQ" type="search" placeholder="ابحث باسم القناة أو رقمها" autocomplete="off" style="flex:1">
+      <button class="btn ghost" id="wtReload" title="تحديث القائمة">↻</button>
+    </div>
+    <div class="wt-groups" id="wtGroups"></div>
+    <p class="hint" id="wtInfo" style="text-align:start"></p>
+    <div class="wt-list" id="wtList"></div>
+    <div class="wt-num">
+      <input id="wtNum" type="text" inputmode="numeric" maxlength="5" placeholder="رقم القناة">
+      <button class="btn" id="wtGo">تشغيل</button>
+    </div>
   </div>
 </section>
 
@@ -2648,7 +2724,8 @@ function show(id){
   $("settingsBtn").hidden = (id !== "dev-tv");   // أمراه للتلفزيون: قطع الاتصال ونسيان الإقران
   $("powerBtn").hidden = (id !== "dev-tv");
   target.scrollTop = 0;
-  if (id === "dev-tv" && tv.status === "disconnected"){
+  if (id === "dev-webtv" && window.__webtv) window.__webtv();
+  if ((id === "dev-tv" || id === "dev-webtv") && tv.status === "disconnected"){
     const ip = $("ipInput").value.trim() || store.get("webos_ip");
     if (ip && store.get("webos_key_" + ip)) tv.connect(ip);
   }
@@ -4817,6 +4894,127 @@ if (!MUSHAF_APP){
   setupWakeCheck("tv", "tvWakeCheck", "tvWakeMsg");
   setupWakeCheck("proj", "projWakeCheck", "projWakeMsg");
 }
+
+/* ---------- تلفزيون الويب ----------
+   تطبيق القنوات (voicetask-swart.vercel.app/watch) يعمل في متصفح التلفزيون ويستجيب
+   لأزرار الريموت. هذه الصفحة تفتحه على الشاشة، وترسل أزراره عبر قناة الأزرار،
+   وتعرض قائمة قنوات التلفزيون (يرسلها التطبيق إلى الخادم بلا روابط) فتشغّل
+   القناة المختارة بكتابة رقمها، كما لو كُتب بالريموت. */
+(function setupWebTV(){
+  if (MUSHAF_APP) return;
+  const SITE = "https://voicetask-swart.vercel.app";
+  const API = SITE + "/api/tv-sync?code=00000000";
+  const APP_URL = SITE + "/watch/?tv=1";
+  let list = null, listName = "", listAt = 0, group = "", loading = false;
+
+  function paintStatus(){
+    const ready = tv.status === "ready";
+    $("wtConnect").hidden = ready;
+    $("wtOpen").disabled = !ready;
+    $("wtStatus").textContent = ready ? "التلفزيون متصل. افتح التطبيق ثم تحكّم به من هنا."
+      : tv.status === "connecting" ? "جارٍ التوصيل بالتلفزيون…"
+      : "التلفزيون غير متصل. وصّله من صفحة «التلفاز» أو اضغط الزر بالأسفل.";
+    screenSub("dev-webtv", ready ? "متصل" : "غير متصل");
+  }
+  $("wtConnect").onclick = () => { buzz(); show("dev-tv"); };
+  $("wtOpen").onclick = async () => {
+    buzz();
+    const own = installedApps.find(a => a.id === "com.voicetask.tv");
+    const browser = findApp("web") || "com.webos.app.browser";
+    $("wtStatus").textContent = "جارٍ الفتح على التلفزيون…";
+    try {
+      if (own) await launchApp(own.id);
+      else await launchApp(browser, { target: APP_URL });
+      $("wtStatus").textContent = "فُتح على التلفزيون ✓";
+      toast("فُتح تلفزيون الويب");
+    } catch (e){
+      $("wtStatus").textContent = "تعذّر الفتح: " + e.message + ". افتح المتصفح على التلفزيون واكتب voicetask-swart.vercel.app/tv";
+      toast(e.message, true);
+    }
+  };
+
+  // تشغيل قناة برقمها: الأرقام تُرسل زراً زراً، والتطبيق يجمعها ويشغّل القناة
+  function playNumber(n){
+    const digits = String(n).replace(/\D/g, "");
+    if (!digits) return;
+    let i = 0;
+    const next = () => {
+      if (i >= digits.length) return;
+      try { tv.button(digits[i++]); } catch (e){ toast(e.message, true); return; }
+      setTimeout(next, 120);
+    };
+    buzz(); next();
+    toast("تشغيل القناة " + digits);
+  }
+  $("wtGo").onclick = () => { playNumber($("wtNum").value); $("wtNum").value = ""; };
+  $("wtNum").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("wtGo").click(); } });
+
+  async function load(force){
+    if (loading || (!force && list && Date.now() - listAt < 60000)) return paintList();
+    loading = true; $("wtInfo").textContent = "جارٍ تحميل قائمة قنوات التلفزيون…";
+    try {
+      const st = await (await fetch(API + "&stats=1", { cache:"no-store" })).json();
+      const devs = Object.keys(st.devices || {}).map(id => Object.assign({ id }, st.devices[id]));
+      devs.sort((a, b) => (b.id.indexOf("tv-") === 0) - (a.id.indexOf("tv-") === 0) || b.t - a.t);
+      if (!devs.length) throw new Error("none");
+      const d = devs[0];
+      const r = await fetch(API + "&list=" + encodeURIComponent(d.id), { cache:"no-store" });
+      if (!r.ok) throw new Error("none");
+      const j = await r.json();
+      list = j.list || []; listName = d.name || ""; listAt = Date.now();
+      const mins = Math.round((Date.now() - (j.t || d.t)) / 60000);
+      $("wtInfo").textContent = list.length + " قناة على " + (listName || "الجهاز") +
+        " · آخر تحديث " + (mins < 1 ? "الآن" : "قبل " + mins + " دقيقة") +
+        (d.progress && d.progress !== "اكتمل" ? " · التنزيل " + d.progress : "");
+      paintGroups();
+    } catch (e){
+      list = null;
+      $("wtInfo").textContent = "لا توجد قائمة بعد. افتح تلفزيون الويب على التلفزيون واتركه دقيقة، ثم اضغط ↻.";
+    }
+    loading = false; paintList();
+  }
+  $("wtReload").onclick = () => { buzz(); load(true); };
+
+  function paintGroups(){
+    const box = $("wtGroups"); box.innerHTML = "";
+    if (!list) return;
+    const counts = {};
+    list.forEach(c => { counts[c[1] || "بدون قسم"] = (counts[c[1] || "بدون قسم"] || 0) + 1; });
+    [""].concat(Object.keys(counts)).forEach(g => {
+      const b = document.createElement("button");
+      b.textContent = g ? g + " (" + counts[g] + ")" : "الكل";
+      b.className = g === group ? "on" : "";
+      b.onclick = () => { group = g; paintGroups(); paintList(); };
+      box.appendChild(b);
+    });
+  }
+  function paintList(){
+    const box = $("wtList"); box.innerHTML = "";
+    if (!list) return;
+    const q = $("wtQ").value.trim().toLowerCase();
+    const frag = document.createDocumentFragment();
+    let shown = 0;
+    for (let i = 0; i < list.length && shown < 200; i++){
+      const c = list[i], n = i + 1;
+      if (group && (c[1] || "بدون قسم") !== group) continue;
+      if (q && String(c[0]).toLowerCase().indexOf(q) < 0 && String(n) !== q) continue;
+      const b = document.createElement("button");
+      if (c[2] === 0) b.className = "bad";
+      b.innerHTML = '<span class="n"></span><span class="t"></span><span class="g"></span>';
+      b.children[0].textContent = n;
+      b.children[1].textContent = (c[2] === 1 ? "● " : "") + c[0];
+      b.children[2].textContent = group ? "" : (c[1] || "");
+      b.onclick = () => playNumber(n);
+      frag.appendChild(b); shown++;
+    }
+    box.appendChild(frag);
+    if (!shown) box.innerHTML = '<p class="hint" style="padding:12px">لا توجد قناة بهذا الاسم.</p>';
+  }
+  $("wtQ").addEventListener("input", paintList);
+
+  window.__webtv = () => { paintStatus(); load(false); };
+  setInterval(() => { if (currentScreen === "dev-webtv") paintStatus(); }, 1500);
+})();
 
 (function setupProjector(){
   if (MUSHAF_APP) return;   // تطبيق المصحف: لا أجهزة فيه
