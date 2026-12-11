@@ -369,7 +369,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <kbd>رجوع مرتين</kbd><span>الخروج (على التلفزيون)</span>
     </div>
     <p class="hint" style="margin-top:12px">ملاحظة: الصفحة تعمل على https، لذا لا تُشغَّل الروابط التي تبدأ بـ http بسبب قيود المتصفّح، وبعض القنوات تمنع التشغيل من مواقع أخرى (CORS).</p>
-    <div class="row" style="justify-content:flex-end"><button class="btn primary" value="close">حسناً</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="btnLink" hidden>ربط الجوال بالتلفزيون</button><button class="btn primary" value="close">حسناً</button></div>
   </form>
 </dialog>
 
@@ -811,7 +811,8 @@ function closeList(){
 }
 
 /* ---------------- لوحة المفاتيح والريموت ---------------- */
-document.addEventListener("keydown", function(e){
+// مسمّاة لأن أوامر الجوال عبر السحابة تمرّ بها أيضاً (watch/link.js)
+function onKey(e){
   if (document.querySelector("dialog[open]")) return;
   var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
   var k = e.key, code = e.keyCode;
@@ -874,7 +875,8 @@ document.addEventListener("keydown", function(e){
   else if (k === "i" || k === "I" || k === "Info"){ showOsd(); }
   else if (k === "c" || k === "C"){ openStats(); }
   else if (k === "g" || k === "G" || k === "Guide"){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); }
-});
+}
+document.addEventListener("keydown", onKey);
 $("q").addEventListener("input", function(){ sel = 0; renderList(); });
 // الخروج على التلفزيون: ضغطتان على «رجوع»
 var exitAt = 0;
@@ -1766,6 +1768,22 @@ function toast(t){
 /* ---------------- البدء ---------------- */
 renderGroups(); renderList();
 var startCh = byId(state.last);
+// ?ch=رقم يفتح قناة بعينها (يستخدمه الريموت حين لا تصل الأزرار إلى الصفحة)
+var chParam = /[?&]ch=(\d{1,5})\b/.exec(location.search);
+if (chParam && state.channels[parseInt(chParam[1], 10) - 1]) startCh = state.channels[parseInt(chParam[1], 10) - 1];
+// #play=… من زرّ «شاهد على الجوال»: نفس القناة المعروضة على التلفزيون
+var playHash = /^#play=(.+)$/.exec(location.hash);
+if (playHash){
+  try{
+    var ph = JSON.parse(decodeURIComponent(playHash[1]));
+    if (ph && /^https?:\/\//i.test(ph.u)){
+      startCh = null;
+      for (var pi = 0; pi < state.channels.length; pi++) if (state.channels[pi].url === ph.u){ startCh = state.channels[pi]; break; }
+      if (!startCh) startCh = withId({name: String(ph.n || "قناة").slice(0, 120), url: String(ph.u).slice(0, 2000), group: String(ph.g || "").slice(0, 60)});
+    }
+  }catch(e){}
+  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+}
 if (startCh){ var vi = view.indexOf(startCh); if (vi>=0) sel = vi; play(startCh); }
 else if (!state.channels.length) setOverlay('<div class="msg"><b>أهلاً بك</b>اضغط ＋ لإضافة قائمة قنوات M3U أو رابط قناة.</div>');
 else setOverlay('<div class="msg"><b>اختر قناة</b>من القائمة، أو اكتب رقمها بالريموت.</div>');
@@ -1815,6 +1833,19 @@ setTimeout(function(){
 if (onTV){ setFull(true); if (!current) openList(); }
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
 if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.js").catch(function(){});
+
+/* ---------------- التحكّم من الجوال عبر السحابة (على التلفزيون فقط) ---------------- */
+// link.js يسحب الأوامر وينفّذها بهذه الدوال، ويرسل حالة التلفزيون
+window.__tvweb = {
+  state: function(){ return state; }, current: function(){ return current; }, view: function(){ return view; },
+  sel: function(i){ if (typeof i === "number") sel = i; return sel; },
+  play: play, zap: zap, onKey: onKey, typeDigit: typeDigit, toggleFav: toggleFav, toggleFit: toggleFit,
+  openList: openList, closeList: closeList, listOpen: listOpen, isFull: isFull, setFull: setFull,
+  openGuide: openGuide, setGroup: setGroup, renderList: renderList, numberOf: numberOf, byId: byId,
+  video: video, toast: toast, deviceId: deviceId, ALL: ALL, FAV: FAV,
+  dl: function(){ if (!bulkRunning) return ""; var p = bulkPos(bulkRunning), len = bulkLen(bulkRunning); return Math.min(p.next + 1, len) + " من " + len; }
+};
+if (onTV){ var ls = document.createElement("script"); ls.src = "link.js"; document.body.appendChild(ls); }
 })();
 </script>
 </body>
