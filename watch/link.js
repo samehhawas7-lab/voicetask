@@ -13,7 +13,7 @@
   if (!T || window.__tvlink) return;
   var API = "/api/tv-cmd", LKEY = "tvweb.link", RKEY = "tvweb.recent";
   var SITE = /^https?:/.test(location.protocol) ? location.origin : "https://voicetask-swart.vercel.app";
-  var FAST = 1200, SLOW = 10000, TTL = 10000;
+  var FAST = 1200, SLOW = 8500, TTL = 10000;
   var link = read(), timer = null, busy = false, done = [], seen = {}, lastSt = "", lastStAt = 0, paired = false, repaired = false, lastCur = null;
 
   function read(){ try{ return JSON.parse(localStorage.getItem(LKEY)) || {}; }catch(e){ return {}; } }

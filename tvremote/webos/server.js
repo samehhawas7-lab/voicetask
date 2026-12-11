@@ -33,6 +33,7 @@ const selfupdate = require("./selfupdate");
 const tls = require("./tls");
 const tuyaScan = require("./tuya-scan");
 const { spawn } = require("child_process");
+const { createBridge } = require("./cloud-bridge");
 
 // حين يعمل الخادم خدمةً في الخلفية لا سبيل لتمرير متغيّرات البيئة إليه،
 // فيقرأ إعداداته من ملف بجانبه يكتبه المنصّب
@@ -680,7 +681,7 @@ const server = http.createServer((req, res) => {
                     "/router/reboot", "/restart", "/static-ip", "/ssh/enable",
                     "/islam/fetch", "/islam/place",
                     "/islam/audio/probe", "/islam/audio/save", "/islam/audio/stop",
-                    "/https/enable"];
+                    "/https/enable", "/cloud/link", "/cloud/unlink"];
   if (CHANGING.includes(url.pathname)) {
     if (req.method !== "POST") {
       return json(405, { ok: false, why: "هذه النقطة تُطلب بـ POST" });
@@ -695,6 +696,16 @@ const server = http.createServer((req, res) => {
       }
     }
   }
+
+  // جسر السحابة: يربط خادم البيت بريموت تلفزيون الويب على الإنترنت
+  // (الجوال من أي مكان ← /api/tv-cmd ← هذا الخادم يسحب الأوامر ← التلفزيون)
+  if (url.pathname === "/cloud") return json(200, Object.assign({ ok: true }, bridge.status()));
+  if (url.pathname === "/cloud/link") {
+    return readJson(req).then((b) => bridge.link(b.token))
+      .then((message) => json(200, { ok: true, message }))
+      .catch((e) => json(400, { ok: false, error: e.message }));
+  }
+  if (url.pathname === "/cloud/unlink") { bridge.unlink(); return json(200, { ok: true }); }
 
   // التلفزيون نفسه أوثق من جدول ARP: الجدول قد يعطي بطاقة الراوتر أو
   // بطاقةَ منفذٍ سلكيٍّ غير مستعمل، والتلفزيون يعرف بطاقته يقيناً
@@ -1745,6 +1756,18 @@ wss.on("error", onFatal);
  * والعادي يبقى: هو طريق النجاة إن انتهت الشهادة أو تعطّل Tailscale
  * (القاعدة الخامسة عشرة — ما يُنقذ لا يمرّ بما قد ينكسر).
  */
+// ---------- جسر السحابة ----------
+// الرمز السري ومفتاح إقران التلفزيون في secrets.json (صلاحية 600) لا في config.json
+const bridge = createBridge({
+  site: process.env.CLOUD_SITE || CFG.cloudSite,
+  tvIp: () => tvIp, tvPort: TV_PORT, tvUrl: process.env.TV_URL || "",
+  ensureTv, powerOn, log,
+  store: {
+    get: () => acSecrets.cloud || {},
+    set: (v) => { acSecrets.cloud = { token: v.token || "", clientKey: v.clientKey || "" }; saveSecrets(acSecrets); }
+  }
+});
+
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || CFG.httpsPort || 8443);
 let secureServer = null;
 
@@ -1789,6 +1812,7 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("──────────────────────────────────────────");
 
   startSecure();
+  if (!process.env.NO_CLOUD_BRIDGE) bridge.start();
 
   // حارسُ النفق: خادمُنا أثبتُ ما في البيت، فليحرس ما هو أهشّ منه.
   // أوّلُ تفقّدٍ بعد دقيقة، ثم كل خمس — ولا يفعل شيئاً ما دام قائماً

@@ -191,7 +191,10 @@
       else if (K) parts.push(cloud.err || "لم يظهر التلفزيون بعد");
       else parts.push("غير مربوط بالسحابة");
       if (direct()) parts.push("متصل مباشرة");
-      if (bridgeOnline()) parts.push("خادم البيت متصل");
+      if (bridgeOnline()){
+        var bs = cloud.bridge.st || {};
+        parts.push(bs.prompt ? "خادم البيت ينتظر موافقتك على شاشة التلفزيون" : bs.on === false ? "خادم البيت متصل · التلفزيون مطفأ أو بعيد" : "خادم البيت متصل");
+      }
       if (s.dl) parts.push("تنزيل القنوات " + s.dl);
       $("tvst").textContent = parts.join(" · ");
       $("now").textContent = s.name ? (s.n ? s.n + " · " : "") + s.name + (s.fav ? " ★" : "") : on ? "لا قناة معروضة" : "—";
@@ -234,7 +237,7 @@
         if (!j.now){ cloud.err = j.__status === 429 ? "طلبات كثيرة، لحظة…" : "تعذّر الوصول للسحابة"; paint(); timer = setTimeout(poll, 5000); return; }
         skew = j.now - Date.now(); cloud.now = j.now; cloud.at = Date.now(); cloud.err = "";
         var before = ts().dev;
-        cloud.tv = j.tv; cloud.bridge = j.bridge;
+        cloud.tv = j.tv; cloud.bridge = j.bridge; cloud.pending = j.pending || [];
         checkAcks(); paint();
         if (ts().dev && ts().dev !== before && !store.get("dev")) loadList(true);
         if (group === "__recent" || group === "__favs") paintList();
@@ -243,36 +246,49 @@
       }, function(){ busy = false; cloud.err = "تعذّر الوصول للسحابة"; paint(); timer = setTimeout(poll, 6000); });
     }
     function checkAcks(){
-      var done = {};
+      var done = {}, queued = {};
       [cloud.tv, cloud.bridge].forEach(function(x){ ((x && x.done) || []).forEach(function(d){ done[d[0]] = 1; }); });
+      (cloud.pending || []).forEach(function(id){ queued[id] = 1; });
+      var bf = cloud.bridge && cloud.bridge.st && cloud.bridge.st.fail;
       Object.keys(pend).forEach(function(id){
-        var p = pend[id];
-        if (done[id]){
+        var p = pend[id], age = Date.now() - p.at;
+        if (done[id] && bf && bf[0] === id){
+          delete pend[id];
+          if (p.el) p.el.classList.remove("wait");
+          setAck("✗ " + p.label + ": " + bf[1], "bad");
+        } else if (done[id]){
           delete pend[id];
           if (p.el){ p.el.classList.remove("wait"); p.el.classList.add("done"); }
           setAck("✓ " + p.label + " — وصل للتلفزيون", "ok");
-        } else if (Date.now() - p.at > 3500 && !p.slow && Date.now() - p.at <= 15000){
-          // التلفزيون يسأل كل 10 ثوانٍ وهو خامل، ويسرع حين يرى الجوال مفتوحاً
-          p.slow = true; setAck("⏳ " + p.label + " — بانتظار التلفزيون (أول أمر قد يأخذ حتى 10 ثوانٍ)", "");
-        } else if (Date.now() - p.at > 15000){
+        } else if (p.sentAt && Date.now() - p.sentAt > 12000 && !queued[id] && !p.retried){
+          // الأمر يُهمل بعد 10 ثوانٍ، والتلفزيون الخامل يسأل كل 10 ثوانٍ: فإن انتهى
+          // قبل أن يُسحب يُعاد مرة واحدة (الجهاز صار يسأل بسرعة لأن الجوال مفتوح)
+          delete pend[id]; p.retried = true; push(p);
+        } else if (age > 3500 && !p.slow){
+          p.slow = true; setAck("⏳ " + p.label + " — بانتظار التلفزيون (أول أمر قد يأخذ ثوانيَ)", "");
+        } else if (age > 32000){
           delete pend[id];
           if (p.el) p.el.classList.remove("wait");
-          setAck("لم يصل تأكيد «" + p.label + "» — هل تلفزيون الويب مفتوح؟", "bad");
+          setAck("لم يصل تأكيد «" + p.label + "» — " + (p.to === "bridge" ? "هل خادم البيت يعمل؟" : "هل تلفزيون الويب مفتوح؟"), "bad");
         }
       });
     }
-    function sendCloud(to, c, a, label, el){
+    function push(p){
       var id = rid();
-      pend[id] = {at: Date.now(), label: label || c, el: el};
-      if (el) el.classList.add("wait");
-      lastAct = Date.now();
-      setAck("… " + (label || c), "");
-      return post({op:"send", k: K, cmd: {to: to, c: c, a: a || {}, id: id}}).then(function(j){
+      pend[id] = p; p.sentAt = 0;
+      return post({op:"send", k: K, cmd: {to: p.to, c: p.c, a: p.a, id: id}}).then(function(j){
         if (j.__status === 401) return unpaired();
         if (j.__status === 429){ delete pend[id]; setAck("أوامر كثيرة — تمهّل لحظة", "bad"); return; }
         if (!j.id){ delete pend[id]; setAck("تعذّر الإرسال", "bad"); return; }
+        p.sentAt = Date.now();
         clearTimeout(timer); timer = setTimeout(poll, 700);
-      }, function(){ delete pend[id]; setAck("تعذّر الإرسال — تحقق من الإنترنت", "bad"); });
+      }, function(){ delete pend[id]; if (p.el) p.el.classList.remove("wait"); setAck("تعذّر الإرسال — تحقق من الإنترنت", "bad"); });
+    }
+    function sendCloud(to, c, a, label, el){
+      if (el) el.classList.add("wait");
+      lastAct = Date.now();
+      setAck("… " + (label || c), "");
+      return push({at: Date.now(), to: to, c: c, a: a || {}, label: label || c, el: el});
     }
 
     /* ---------- تنفيذ الأوامر حسب الطريق ---------- */
@@ -290,7 +306,11 @@
       lastAct = Date.now();
       var navLike = NAV[k] || k === "chup" || k === "chdown";
       var r = route(navLike ? "nav" : "sem");
-      if (!r){ setAck(K ? "التلفزيون غير متصل — افتح تلفزيون الويب على التلفزيون" : "اربط بالتلفزيون أولاً (بالأسفل)", "bad"); return; }
+      if (!r){
+        setAck(direct() && !pointer() ? "التلفزيون يمنع أزرار التنقل من المتصفح. اربط بالسحابة (خانة الربط) ليصل التحكم عبر صفحة القنوات" :
+               K ? "التلفزيون غير متصل — افتح تلفزيون الويب على التلفزيون" : "اربط بالتلفزيون أولاً (خانة الربط)", "bad");
+        return;
+      }
       lastRoute = r; paint();
       if (r === "cloud"){
         var L = {chup:"القناة التالية", chdown:"القناة السابقة", volup:"رفع الصوت", voldown:"خفض الصوت", mute:"كتم", list:"القائمة",
@@ -322,7 +342,7 @@
         lastRoute = "direct"; paint(); setAck("الأزرار لا تصل للصفحة: أفتحها على القناة " + n + "…", "");
         return D.openWebTV(n).then(function(){ setAck("✓ فُتحت القناة " + n, "ok"); }, function(e){ setAck(e.message, "bad"); });
       }
-      setAck(K ? "التلفزيون غير متصل — افتح تلفزيون الويب على التلفزيون" : "اربط بالتلفزيون أولاً (بالأسفل)", "bad");
+      setAck(K ? "التلفزيون غير متصل — افتح تلفزيون الويب على التلفزيون" : "اربط بالتلفزيون أولاً (خانة الربط)", "bad");
     }
     // أوامر التلفزيون كله
     function sysCmd(s){

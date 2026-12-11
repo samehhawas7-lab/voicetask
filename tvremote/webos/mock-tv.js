@@ -18,6 +18,11 @@ let muted = false;
 
 const server = http.createServer((req, res) => {
   // نقطة فحص للاختبارات: ترجع سجل الأوامر المستلمة
+  // صورة الشاشة (ssap://tv/executeOneShot): JPEG صغيرة ثابتة
+  if (req.url.startsWith("/resources/shot")) {
+    res.writeHead(200, { "Content-Type": "image/jpeg" });
+    return res.end(Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z", "base64"));
+  }
   if (req.url === "/__log") {
     res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
     return res.end(JSON.stringify(log));
@@ -130,6 +135,9 @@ wss.on("connection", (ws, req) => {
       case "ssap://com.webos.service.connectionmanager/getinfo":
         return reply({ wifiInfo: { macAddress: "A8:23:FE:11:22:33", ipAddress: "192.168.8.77" },
                        wiredInfo: { macAddress: "00:00:00:00:00:00" } });
+
+      case "ssap://tv/executeOneShot":
+        return reply({ imageUri: `http://192.168.8.77:${PORT}/resources/shot.jpg` });
 
       case "ssap://com.webos.applicationManager/getForegroundAppInfo":
         return reply({ appId: "netflix" });
