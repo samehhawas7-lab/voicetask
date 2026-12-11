@@ -178,6 +178,7 @@
         '</div>' +
         '<div class="wt-row"><button class="key" data-k="voldown" data-rep>🔉 －</button><button class="key" data-k="mute">🔇</button><button class="key" data-k="volup" data-rep>🔊 ＋</button><button class="key" data-k="info">ما يُعرض</button></div>' +
         '<div class="wt-row"><button class="key" data-k="list">☰ القائمة</button><button class="key" data-k="pause">⏯</button><button class="key" data-k="last">↩ السابقة</button><button class="key" data-k="reload">⟳ تحديث</button></div>' +
+        '<div class="wt-row"><button class="key" data-k="subs" data-x="subs">💬 الترجمة</button></div>' +
       '</div>' +
       '<div class="panel">' +
         '<h2 class="panel-title">اختر قناة</h2>' +
@@ -253,7 +254,9 @@
       if (s.dl) parts.push("تنزيل القنوات " + s.dl);
       $("tvst").textContent = parts.join(" · ");
       $("now").textContent = s.name ? (s.n ? s.n + " · " : "") + s.name + (s.fav ? " ★" : "") : on ? "لا قناة معروضة" : "—";
-      $("nowsub").textContent = s.name ? [s.grp, s.mu ? "🔇" : "🔊 " + s.vol + "%", s.pl ? "" : "متوقف"].filter(Boolean).join(" · ") : "";
+      $("nowsub").textContent = s.name ? [s.grp, s.mu ? "🔇" : "🔊 " + s.vol + "%", s.pl ? "" : "متوقف", s.sb && s.sb.on ? "💬 " + s.sb.on : ""].filter(Boolean).join(" · ") : "";
+      var sbb = $("subs"), sb = s.sb;
+      if (sbb) sbb.textContent = !s.name || !sb ? "💬 الترجمة" : !sb.n ? "💬 لا توجد ترجمة في القناة" : "💬 الترجمة: " + (sb.on || "مطفأة") + " (" + sb.n + " متاحة)";
       $("pair").hidden = !!K;
       $a("phone").disabled = !s.u;
       $a("open").disabled = !(direct() || bridgeOnline());
@@ -384,7 +387,7 @@
       if (r === "cloud"){
         var L = {chup:"القناة التالية", chdown:"القناة السابقة", volup:"رفع الصوت", voldown:"خفض الصوت", mute:"كتم", list:"القائمة",
                  pause:"تشغيل/إيقاف", last:"القناة السابقة", reload:"تحديث الصفحة", red:"المفضّلة", green:"المفضّلة/الكل",
-                 yellow:"الدليل", blue:"حجم الصورة", info:"المعلومات", ok:"OK", back:"رجوع"};
+                 yellow:"الدليل", blue:"حجم الصورة", info:"المعلومات", ok:"OK", back:"رجوع", subs:"الترجمة"};
         if (NAV[k]) return sendCloud("tv", "key", {k: k}, L[k] || k);
         if (k === "chup") return sendCloud("tv", "zap", {d: -1}, L[k]);
         if (k === "chdown") return sendCloud("tv", "zap", {d: 1}, L[k]);
@@ -396,6 +399,7 @@
       var name = NAV[k] || map[k];
       if (k === "volup" || k === "voldown" || k === "mute") return sysCmd(k === "volup" ? "svolup" : k === "voldown" ? "svoldown" : "smute");
       if (k === "reload") return setAck("التحديث يحتاج طريق السحابة", "bad");
+      if (k === "subs") return setAck("الترجمة تحتاج طريق السحابة (افتح تلفزيون الويب على التلفزيون)", "bad");
       if (name) btn(name, r);
     }
     // تشغيل قناة: بالاسم عبر السحابة (أدقّ لأن الترقيم قد يتغيّر)، أو بكتابة رقمها زراً زراً،

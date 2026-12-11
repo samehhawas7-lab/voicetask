@@ -123,7 +123,7 @@ function cleanCmd(cmd) {
       case "vol": args = { d: a.d < 0 ? -1 : 1 }; break;
       case "fav": args = typeof a.on === "boolean" ? { on: a.on } : {}; break;
       case "group": args = { g: str(a.g, 60) }; break;
-      case "list": case "guide": case "fit": case "mute": case "pause": case "reload": case "ping": case "last": break;
+      case "list": case "guide": case "fit": case "subs": case "mute": case "pause": case "reload": case "ping": case "last": break;
       default: return null;
     }
   } else {

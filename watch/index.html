@@ -79,6 +79,12 @@ video.fill{object-fit:cover}
 .bar{position:absolute;bottom:0;left:0;right:0;inset-inline:0;z-index:3;display:flex;gap:8px;align-items:center;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75));transition:opacity .3s}
 .bar .title{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stage.idle .bar{opacity:0}
+/* ---------- الترجمة ---------- */
+video::cue{background:rgba(0,0,0,.72);color:#fff;font-size:22px;line-height:1.35;font-family:"SF Arabic","Noto Sans Arabic",Tahoma,sans-serif}
+#btnSubs{width:auto;padding:0 10px;font-weight:700;font-size:13px;letter-spacing:.5px}
+#btnSubs.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cc{font-size:10px;font-weight:700;flex:none;border:1px solid var(--muted);color:var(--muted);border-radius:4px;padding:0 3px;line-height:14px}
+.cc.ar{border-color:#3ecf8e;color:#3ecf8e}
 /* ---------- وضع التلفزيون (القائمة مخفية) ---------- */
 .app.full{grid-template-columns:minmax(0,1fr)}
 .app.full .side{display:none}
@@ -180,6 +186,8 @@ html.tv .bar{padding:2vh 3vw;gap:1vw}
 html.tv .bar .title{font-size:1.8vw}
 html.tv .bar .iconbtn{width:4.6vw;height:4.6vw;font-size:2.2vw;border-radius:1vw}
 html.tv #btnList{width:auto;padding:0 1.4vw;font-size:1.8vw}
+html.tv #btnSubs{width:auto;padding:0 1.2vw;font-size:1.6vw}
+html.tv video::cue{font-size:3.4vh}
 #btnList{width:auto;padding:0 10px;white-space:nowrap}
 html.tv .osd{top:5vh;right:4vw;inset-inline-start:4vw;padding:1.2vw 1.6vw;border-radius:1vw;max-width:60vw}
 html.tv .osd .big{font-size:3.4vw}
@@ -238,6 +246,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <button class="iconbtn" id="btnGuide" title="دليل البرامج">📅</button>
       <button class="iconbtn" id="btnFav" title="مفضّلة">☆</button>
       <button class="iconbtn" id="btnList" title="القنوات">☰ القنوات</button>
+      <button class="iconbtn" id="btnSubs" title="الترجمة (T)" hidden>CC</button>
       <button class="iconbtn" id="btnFit" title="حجم الصورة: كاملة / تعبئة الشاشة">⤢</button>
       <button class="iconbtn" id="btnFull" title="ملء الشاشة">⛶</button>
     </div>
@@ -361,6 +370,7 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <kbd>L</kbd><span>آخر قناة شوهدت</span>
       <kbd>G / Guide</kbd><span>دليل البرامج للقناة المحدّدة (◀ ▶ لتغيير القناة)</span>
       <kbd>I</kbd><span>معلومات البرنامج الحالي والتالي</span>
+      <kbd>T / CC</kbd><span>الترجمة: التنقّل بين لغات الترجمة الموجودة في القناة أو إطفاؤها. العربية تظهر تلقائياً إن وُجدت</span>
       <kbd>C / 📊</kbd><span>عدد القنوات في كل قسم</span>
       <kbd>🔴 أحمر</kbd><span>إضافة/إزالة من المفضّلة</span>
       <kbd>🟢 أخضر</kbd><span>عرض المفضّلة / كل القنوات</span>
@@ -603,7 +613,7 @@ function makeItem(c, i){
     b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
-      healthMark(h);
+      subMark(c) + healthMark(h);
     b.querySelector(".nm").textContent = c.name;
     fillNow(b.querySelector(".gp"), c);
     if (showLogo){ var im = b.querySelector("img"); im.src = c.logo; im.onerror = function(){ im.parentNode.textContent = initials(c.name); }; }
@@ -649,8 +659,9 @@ function play(c){
   if (c !== zapCh){ zapCh = null; clearTimeout(skipT); clearTimeout(stallT); }
   if (current && current.id !== c.id) state.prev = current.id;
   current = c; state.last = c.id; save();
+  subPick = null; subSeen = 0;
   renderList(); updateBar(); showOsd();
-  stopPlayer();
+  stopPlayer(); updateSubBtn();
   if (location.protocol === "https:" && /^http:\/\//i.test(c.url)){
     return showError("لا يمكن تشغيل هذه القناة", "رابطها يبدأ بـ http وغير آمن، والمتصفّح يمنعه داخل صفحة https. جرّب نسخة https من الرابط.");
   }
@@ -743,6 +754,117 @@ function autoSkip(){
 }
 video.addEventListener("playing", function(){ clearTimeout(stallT); clearTimeout(skipT); zapSkips = 0; });
 function byId(id){ for (var i=0;i<state.channels.length;i++) if (state.channels[i].id===id) return state.channels[i]; return null; }
+
+/* ---------------- الترجمة ---------------- */
+// العربية تظهر تلقائياً إن كانت في القناة (state.subs = "ar"، الافتراضي)، أو لا شيء إن أطفأها المستخدم ("off").
+// T أو زر CC يتنقّل بين الترجمات الموجودة ثم «مطفأة». الاختيار اليدوي يبقى للقناة الحالية فقط.
+// يُحفظ في tvweb.subs أي القنوات فيها ترجمة (عربية "a" أو غيرها "x") لعلامة CC في القائمة وشاشة العدد:
+// من ملف القناة الرئيسي أثناء الفحص، أو من الترجمة المدمجة في البث أثناء المشاهدة.
+var SUBKEY = "tvweb.subs", subPick = null, subSeen = 0;
+var subMap = (function(){ try{ return JSON.parse(localStorage.getItem(SUBKEY)) || {}; }catch(e){ return {}; } })();
+(function(){ // قنوات حُذفت لا تبقى في السجلّ
+  var ids = {}, n = 0, kept = {}; state.channels.forEach(function(c){ ids[c.id] = 1; });
+  for (var k in subMap){ if (ids[k]) kept[k] = subMap[k]; else n++; }
+  if (n){ subMap = kept; try{ localStorage.setItem(SUBKEY, JSON.stringify(subMap)); }catch(e){} }
+})();
+var subSaveT = null;
+function saveSubs(){ clearTimeout(subSaveT); subSaveT = setTimeout(function(){ try{ localStorage.setItem(SUBKEY, JSON.stringify(subMap)); }catch(e){} }, 1500); }
+var LANGS = {ar:"العربية", en:"الإنجليزية", fr:"الفرنسية", es:"الإسبانية", de:"الألمانية", ru:"الروسية", tr:"التركية", it:"الإيطالية",
+  pt:"البرتغالية", nl:"الهولندية", ja:"اليابانية", ko:"الكورية", zh:"الصينية", hi:"الهندية", ur:"الأردية", fa:"الفارسية"};
+var LANG3 = {ara:"ar", arb:"ar", eng:"en", fre:"fr", fra:"fr", spa:"es", ger:"de", deu:"de", rus:"ru", tur:"tr", ita:"it", por:"pt", dut:"nl", nld:"nl", jpn:"ja", kor:"ko", chi:"zh", zho:"zh", hin:"hi", urd:"ur", per:"fa", fas:"fa"};
+function langOf(code, label){
+  var l = String(code || "").toLowerCase().split(/[-_]/)[0];
+  if (LANG3[l]) l = LANG3[l];
+  if (!l && /arab|عرب/i.test(label || "")) l = "ar";
+  return l;
+}
+function isArTrack(t){ return langOf(t.language, t.label) === "ar"; }
+function subTracks(){
+  var a = [], tt = video.textTracks;
+  if (!tt) return a;
+  for (var i = 0; i < tt.length; i++){ var t = tt[i]; if (t.kind === "subtitles" || t.kind === "captions") a.push(t); }
+  return a;
+}
+function subName(t){
+  if (!t) return "مطفأة";
+  var l = langOf(t.language, t.label);
+  return LANGS[l] || t.label || t.language || "ترجمة";
+}
+function shownSub(){ var l = subTracks(); for (var i = 0; i < l.length; i++) if (l[i].mode === "showing") return l[i]; return null; }
+function showSub(t){
+  subTracks().forEach(function(x){ if (x !== t) x.mode = "disabled"; });
+  if (t) t.mode = "showing";
+  if (hls) try{ hls.subtitleDisplay = !!t; }catch(e){}
+  updateSubBtn();
+}
+function subMark(c){
+  var m = subMap[c.id];
+  return m ? '<span class="cc' + (m === "a" ? ' ar' : '') + '" title="' + (m === "a" ? "فيها ترجمة عربية" : "فيها ترجمة") + '">' + (m === "a" ? "ع" : "CC") + '</span>' : '';
+}
+function noteSub(c, ar){
+  if (!c) return;
+  var v = ar ? "a" : "x";
+  if (subMap[c.id] === v || (subMap[c.id] === "a" && !ar)) return;
+  subMap[c.id] = v; saveSubs();
+}
+// من ملف القناة الرئيسي (master): مسارات ترجمة معلنة أو ترجمة مدمجة (CLOSED-CAPTIONS)
+function noteManifest(c, txt){
+  if (!txt || txt.indexOf("#EXT-X-MEDIA") < 0) return;
+  var subs = txt.match(/#EXT-X-MEDIA:[^\n]*TYPE=(SUBTITLES|CLOSED-CAPTIONS)[^\n]*/g);
+  if (!subs) return;
+  var ar = subs.some(function(x){ var m = /LANGUAGE="([^"]*)"/.exec(x), n = /NAME="([^"]*)"/.exec(x); return langOf(m && m[1], n && n[1]) === "ar"; });
+  noteSub(c, ar);
+}
+function subCounts(){
+  var r = {any:0, ar:0};
+  state.channels.forEach(function(c){ var m = subMap[c.id]; if (m){ r.any++; if (m === "a") r.ar++; } });
+  return r;
+}
+// تُستدعى كلما ظهر مسار ترجمة جديد أثناء المشاهدة
+function autoSubs(){
+  var list = subTracks();
+  if (list.length > subSeen){ subSeen = list.length; noteSub(current, list.some(isArTrack)); }
+  if (!list.length){ updateSubBtn(); return; }
+  if (subPick !== null){
+    var want = subPick >= 0 ? list[subPick] || null : null;
+    if (shownSub() !== want) showSub(want); else updateSubBtn();
+    return;
+  }
+  if (state.subs !== "off"){
+    var ar = null; list.forEach(function(t){ if (!ar && isArTrack(t)) ar = t; });
+    if (ar && ar.mode !== "showing"){ showSub(ar); toast("الترجمة العربية تعمل · T لتغييرها"); return; }
+  }
+  updateSubBtn();
+}
+function cycleSubs(){
+  var list = subTracks();
+  if (!list.length){ toast(current ? "لا توجد ترجمة في هذه القناة" : "لا توجد قناة معروضة"); return; }
+  var cur = list.indexOf(shownSub()), nx = cur + 1;
+  if (nx >= list.length) nx = -1;
+  subPick = nx;
+  var t = nx >= 0 ? list[nx] : null;
+  showSub(t);
+  if (t && isArTrack(t)){ if (state.subs === "off"){ state.subs = "ar"; save(); } }
+  else if (!t && list.some(isArTrack)){ state.subs = "off"; save(); }
+  toast("الترجمة: " + subName(t) + (t && list.length > 1 ? " (" + (nx + 1) + " من " + list.length + ")" : ""));
+}
+function subInfo(){
+  var list = subTracks(), t = shownSub();
+  return {n: list.length, on: t ? subName(t) : "", ar: list.some(isArTrack)};
+}
+function updateSubBtn(){
+  var b = $("btnSubs"), list = subTracks(), t = shownSub();
+  b.hidden = !list.length;
+  b.classList.toggle("on", !!t);
+  b.textContent = t ? (isArTrack(t) ? "CC ع" : "CC " + (langOf(t.language, t.label) || "").toUpperCase()).trim() : "CC";
+  b.title = "الترجمة: " + subName(t) + " · " + list.length + " متاحة (T)";
+}
+if (video.textTracks){
+  if (video.textTracks.addEventListener){
+    video.textTracks.addEventListener("addtrack", function(){ setTimeout(autoSubs, 0); });
+    video.textTracks.addEventListener("change", function(){ updateSubBtn(); });
+  } else { video.textTracks.onaddtrack = function(){ setTimeout(autoSubs, 0); }; }
+}
 
 /* ---------------- OSD وشريط المعلومات ---------------- */
 var osdT;
@@ -837,6 +959,8 @@ function onKey(e){
   if (code === 405){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); e.preventDefault(); return; }
   if (code === 406){ toggleFit(); e.preventDefault(); return; }
   if (code === 457){ showOsd(); e.preventDefault(); return; }
+  // زر الترجمة في ريموت LG (460) وSamsung (10221)
+  if (code === 460 || code === 10221 || k === "Subtitle" || k === "ClosedCaptionToggle"){ cycleSubs(); e.preventDefault(); return; }
   // تشغيل 415 / إيقاف مؤقت 19 / تشغيل-إيقاف 10252 / إيقاف 413
   if (code === 415 || k === "MediaPlay"){ video.play(); e.preventDefault(); return; }
   if (code === 19 || k === "MediaPause" || code === 413 || k === "MediaStop"){ video.pause(); e.preventDefault(); return; }
@@ -874,6 +998,7 @@ function onKey(e){
   else if (k === "l" || k === "L"){ var p = byId(state.prev); if (p) play(p); }
   else if (k === "i" || k === "I" || k === "Info"){ showOsd(); }
   else if (k === "c" || k === "C"){ openStats(); }
+  else if (k === "t" || k === "T"){ cycleSubs(); }
   else if (k === "g" || k === "G" || k === "Guide"){ openGuide(listOpen() && view[sel] ? view[sel] : current || view[sel]); }
 }
 document.addEventListener("keydown", onKey);
@@ -941,6 +1066,7 @@ function toggleFit(){
   toast(state.fit === "fill" ? "تعبئة الشاشة" : "الصورة كاملة");
 }
 $("btnFit").onclick = toggleFit;
+$("btnSubs").onclick = function(){ cycleSubs(); };
 resetPageZoom();
 applyFit();
 $("btnList").onclick = function(){ if (!isFull()) setFull(true); app.classList.contains("listopen") ? closeList() : openList(); };
@@ -954,7 +1080,9 @@ function openStats(){
     if (!groups[g]){ groups[g] = {n:0, ok:0}; order.push(g); } groups[g].n++; if (h === 1) groups[g].ok++;
   });
   var box = function(n, t){ return '<div><b>' + n.toLocaleString("ar") + '</b><span>' + t + '</span></div>'; };
-  $("sTotal").innerHTML = box(tot, "كل القنوات") + box(ok, "تعمل (مفحوصة)") + box(tot - ok - bad, "لم تُفحص بعد") + box(state.favs.length, "المفضّلة");
+  var sb = subCounts();
+  $("sTotal").innerHTML = box(tot, "كل القنوات") + box(ok, "تعمل (مفحوصة)") + box(tot - ok - bad, "لم تُفحص بعد") + box(state.favs.length, "المفضّلة") +
+    box(sb.any, "فيها ترجمة (CC)") + box(sb.ar, "ترجمة عربية");
   var p = bulkPos("all"), len = bulkLen("all");
   $("sProgress").textContent = bulkRunning ? "التنزيل التلقائي جارٍ: " + Math.min(p.next + 1, len) + " من " + len + " قائمة." :
     p.next >= len ? "اكتمل التنزيل التلقائي" + (state.bulkDoneAt ? " (" + new Date(state.bulkDoneAt).toLocaleDateString("ar") + ")" : "") + "، ويتجدّد كل أسبوع." :
@@ -1339,7 +1467,7 @@ function probe(c){
     fetch(c.url, {cache:"no-store", signal: ctl ? ctl.signal : undefined}).then(function(r){
       if (!r.ok) return fin(false);
       if (!isM3u) return fin(true);
-      return r.text().then(function(txt){ fin(/#EXTM3U/i.test(txt)); });
+      return r.text().then(function(txt){ noteManifest(c, txt); fin(/#EXTM3U/i.test(txt)); });
     }, function(){
       if (done) return;
       clearTimeout(t); // للمشغّل المدمج مهلته الخاصة داخل الطابور
@@ -1839,7 +1967,7 @@ if ("serviceWorker" in navigator && !onTV) navigator.serviceWorker.register("sw.
 window.__tvweb = {
   state: function(){ return state; }, current: function(){ return current; }, view: function(){ return view; },
   sel: function(i){ if (typeof i === "number") sel = i; return sel; },
-  play: play, zap: zap, onKey: onKey, typeDigit: typeDigit, toggleFav: toggleFav, toggleFit: toggleFit,
+  play: play, zap: zap, onKey: onKey, cycleSubs: cycleSubs, subInfo: subInfo, typeDigit: typeDigit, toggleFav: toggleFav, toggleFit: toggleFit,
   openList: openList, closeList: closeList, listOpen: listOpen, isFull: isFull, setFull: setFull,
   openGuide: openGuide, setGroup: setGroup, renderList: renderList, numberOf: numberOf, byId: byId,
   video: video, toast: toast, deviceId: deviceId, ALL: ALL, FAV: FAV,

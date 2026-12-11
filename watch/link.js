@@ -114,7 +114,8 @@
       sec: s.group === T.ALL ? "الكل" : s.group === T.FAV ? "المفضّلة" : String(s.group || "").slice(0, 60),
       pl: !!(c && !v.paused), vol: Math.round((v.volume || 0) * 100), mu: !!v.muted, fit: s.fit === "fill" ? "fill" : "fit",
       fav: !!(c && s.favs.indexOf(c.id) >= 0), lo: !!(T.isFull() && T.listOpen()), tot: s.channels.length,
-      dl: T.dl(), rc: rc, fv: fv
+      dl: T.dl(), rc: rc, fv: fv,
+      sb: T.subInfo ? T.subInfo() : null
     };
   }
 
@@ -171,6 +172,7 @@
         return;
       }
       case "fit": return T.toggleFit();
+      case "subs": return T.cycleSubs && T.cycleSubs();
       case "vol":
         v.muted = false; v.volume = Math.max(0, Math.min(1, Math.round((v.volume + (a.d < 0 ? -0.1 : 0.1)) * 10) / 10));
         return T.toast("الصوت " + Math.round(v.volume * 100) + "%");
