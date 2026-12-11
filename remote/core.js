@@ -39,7 +39,17 @@
     ".wtr-code{font:700 17px/1.6 ui-monospace,monospace;letter-spacing:1px;direction:ltr;text-align:center;word-break:break-all}",
     ".wtr input.wtr-in{width:100%;box-sizing:border-box;direction:ltr;text-align:center;letter-spacing:1px;text-transform:uppercase}",
     ".wtr-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}",
-    ".wtr-apps .key{height:48px;font-size:13.5px}"
+    ".wtr-apps .key{height:48px;font-size:13.5px}",
+    ".wtr-tabs{display:flex;gap:8px;margin:0 0 12px;position:sticky;top:0;z-index:3;background:var(--bg);padding:4px 0}",
+    ".wtr-tabs button{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:12px 6px;font:inherit;font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".wtr-tabs button.on{background:var(--accent);border-color:transparent;color:#fff}",
+    ".wtr-h{font-size:13px;color:var(--muted);margin:16px 0 8px;font-weight:700}",
+    ".wtr-pad{height:180px;border:1px dashed var(--line);border-radius:14px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12.5px;text-align:center;padding:10px;touch-action:none;user-select:none;-webkit-user-select:none}",
+    ".wtr-pad.active{border-color:var(--accent);background:var(--surface-3)}",
+    ".wtr-pad.off{opacity:.35;pointer-events:none}",
+    ".wtr-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}",
+    ".wtr-nums .key{height:50px;font-size:17px}",
+    ".wtr-txt{display:flex;gap:8px;margin-bottom:10px}.wtr-txt input{flex:1;min-width:0;direction:rtl;text-align:start}"
   ].join("\n");
 
   function lsStore(prefix){
@@ -72,6 +82,9 @@
     var SITE = opts.site || DEF_SITE;
     var API = SITE + "/api/tv-cmd", SYNC = SITE + "/api/tv-sync?code=00000000";
     var D = opts.direct || null, SRV = opts.server || null;
+    // الريموت الكامل للتلفزيون (صفحة /remote): كل أزرار ريموت البيت عبر خادم البيت.
+    // داخل ريموت البيت نفسه لا نكرّره، فشاشة «التلفاز» هناك تؤدّيه مباشرة.
+    var FULL = !!opts.full;
     var store = opts.store || lsStore("wtr.");
     var buzz = opts.buzz || function(ms){ if (navigator.vibrate) navigator.vibrate(ms || 12); };
     var toast = opts.toast || function(t){ setAck(t, ""); };
@@ -92,6 +105,45 @@
       if (K && !hk){ try{ history.replaceState(null, "", location.pathname + location.search + "#k=" + K); }catch(e){} }
     }
 
+    var K2 = function(f, t, rep, extra){ return '<button class="key" data-f="' + f + '"' + (rep ? ' data-rep' : '') + (extra || '') + '>' + t + '</button>'; };
+    var FULL_HTML =
+      '<div data-pane="tv">' +
+      '<div class="panel">' +
+        '<h2 class="panel-title">ريموت التلفزيون كله</h2>' +
+        '<p class="wtr-need" data-x="need"></p>' +
+        '<p class="hint" data-x="bst" style="text-align:start;margin:0 0 10px"></p>' +
+        '<div class="wt-row"><button class="key" data-s="poweroff">⏻ إطفاء</button><button class="key" data-s="poweron">⏻ تشغيل</button></div>' +
+        '<div class="wt-row">' + K2("screen:0", "إطفاء الشاشة فقط") + K2("screen:1", "إظهار الشاشة") + '</div>' +
+        '<div class="wt-row"><button class="key" data-s="svoldown" data-rep>🔉 －</button><button class="key" data-s="smute">🔇</button><button class="key" data-s="svolup" data-rep>🔊 ＋</button></div>' +
+        '<div class="wt-row">' + K2("ch:1", "القناة ▲", 1) + K2("btn:INFO", "INFO") + K2("ch:-1", "القناة ▼", 1) + '</div>' +
+        '<div class="wt-row">' + K2("btn:GUIDE", "GUIDE") + '<button class="key" data-s="home">HOME</button>' + K2("app:browser", "WEB") + '</div>' +
+        '<div class="dpad">' +
+          '<button class="dpad-btn up" data-f="btn:UP" data-rep aria-label="فوق"></button>' +
+          '<button class="dpad-btn down" data-f="btn:DOWN" data-rep aria-label="تحت"></button>' +
+          '<button class="dpad-btn left" data-f="btn:LEFT" data-rep aria-label="يسار"></button>' +
+          '<button class="dpad-btn right" data-f="btn:RIGHT" data-rep aria-label="يمين"></button>' +
+          '<button class="dpad-ok" data-f="btn:ENTER">OK</button>' +
+        '</div>' +
+        '<div class="wt-row">' + K2("btn:BACK", "BACK") + K2("app:livetv", "TV") + K2("btn:EXIT", "EXIT") + '</div>' +
+        '<h3 class="wtr-h">التطبيقات</h3>' +
+        '<div class="wtr-apps" data-x="apps"></div>' +
+        '<h3 class="wtr-h">لوحة اللمس</h3>' +
+        '<div class="wtr-pad" data-x="pad">مرّر بإصبعك لتحريك المؤشر على التلفزيون، وانقر للاختيار.<br>عبر الإنترنت يتأخر المؤشر قليلاً.</div>' +
+        '<h3 class="wtr-h">التشغيل</h3>' +
+        '<div class="wt-row">' + K2("media:rewind", "◀◀") + K2("media:pause", "❚❚") + K2("media:forward", "▶▶") + '</div>' +
+        '<div class="wt-row">' + K2("media:stop", "■") + K2("media:play", "▶") + K2("btn:SEARCH", "SEARCH") + '</div>' +
+        '<h3 class="wtr-h">الكتابة والأرقام</h3>' +
+        '<div class="wtr-txt"><input type="text" data-x="txt" placeholder="اكتب نصاً يظهر في مربع البحث على التلفزيون" autocomplete="off"><button class="btn" data-a="txt">إرسال</button></div>' +
+        '<div class="wt-row">' + K2("del", "⌫ مسح", 1) + K2("enter", "↵ إدخال") + K2("btn:EXIT", "خروج") + '</div>' +
+        '<div class="wtr-nums">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return K2("btn:" + n, n); }).join("") + K2("btn:DASH", "-") + K2("btn:0", "0") + K2("del", "⌫") + '</div>' +
+        '<h3 class="wtr-h">أزرار إضافية</h3>' +
+        '<div class="wt-row">' + K2("btn:MENU", "SETTINGS") + K2("btn:CC", "CC") + K2("app:input", "INPUT") + '</div>' +
+        '<div class="wt-row">' + K2("btn:LIST", "LIST") + K2("btn:QMENU", "Q.MENU") + K2("btn:SEARCH", "SEARCH") + '</div>' +
+        '<div class="wt-row wt-colors">' + K2("btn:RED", "", 0, ' style="--c:#e5484d" aria-label="أحمر"') + K2("btn:GREEN", "", 0, ' style="--c:#30a46c" aria-label="أخضر"') + K2("btn:YELLOW", "", 0, ' style="--c:#f5b301" aria-label="أصفر"') + K2("btn:BLUE", "", 0, ' style="--c:#3d8bfd" aria-label="أزرق"') + '</div>' +
+        '<button class="btn ghost wide" data-a="shot">🖼 شاشة التلفزيون</button>' +
+        '<img class="wtr-shot" data-x="shot" alt="" hidden>' +
+      '</div></div>';
+
     root.innerHTML =
       '<div class="wtr">' +
       '<div class="panel wtr-top">' +
@@ -100,12 +152,14 @@
         '<div class="wtr-ack" data-x="ack"></div>' +
         '<div class="wtr-acts"><button class="btn ghost" data-a="phone">📱 شاهد على الجوال</button><button class="btn ghost" data-a="open">📺 افتح على التلفزيون</button></div>' +
       '</div>' +
+      (FULL ? '<div class="wtr-tabs"><button type="button" data-tab="web">📺 تلفزيون الويب</button><button type="button" data-tab="tv">🎛 ريموت التلفزيون</button></div>' : '') +
       '<div class="panel" data-x="pair" hidden>' +
         '<h2 class="panel-title">اربط بالتلفزيون</h2>' +
         '<p class="hint" style="text-align:start;margin:0 0 10px">افتح تلفزيون الويب على التلفزيون: يظهر رمز QR مرة واحدة. امسحه بكاميرا الآيفون، أو اكتب الرمز هنا. (لإظهاره ثانية على التلفزيون: زر ؟ ثم «ربط الجوال».)</p>' +
         '<input class="wtr-in" type="text" data-x="pin" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<button class="btn wide" data-a="pair">ربط</button>' +
       '</div>' +
+      '<div data-pane="web">' +
       '<div class="panel">' +
         '<h2 class="panel-title">التحكّم بتلفزيون الويب</h2>' +
         '<div class="wt-row"><button class="key" data-k="chup" data-rep>CH ＋</button><button class="key" data-k="back">رجوع / القائمة</button><button class="key" data-k="chdown" data-rep>CH －</button></div>' +
@@ -134,15 +188,16 @@
         '<div class="wt-num"><input type="text" inputmode="numeric" maxlength="5" data-x="num" placeholder="رقم القناة"><button class="btn" data-a="go">تشغيل</button></div>' +
         '<select class="wtr-sel" data-x="dev" aria-label="قائمة أي جهاز"></select>' +
       '</div>' +
+      (FULL ? '</div>' + FULL_HTML : 
       '<div class="panel">' +
         '<h2 class="panel-title">التلفزيون كله</h2>' +
         '<p class="wtr-need" data-x="need">تحتاج جهازاً في البيت</p>' +
         '<div class="wt-row"><button class="key" data-s="poweroff">⏻ إطفاء</button><button class="key" data-s="poweron">تشغيل</button><button class="key" data-s="home">⌂ الرئيسية</button></div>' +
         '<div class="wt-row"><button class="key" data-s="svoldown" data-rep>صوت －</button><button class="key" data-s="smute">كتم</button><button class="key" data-s="svolup" data-rep>صوت ＋</button></div>' +
-        '<div class="wtr-apps"><button class="key" data-app="youtube">▶ يوتيوب</button><button class="key" data-app="livetv">البث المباشر</button><button class="key" data-app="netflix">نتفلكس</button></div>' +
+        '<div class="wtr-apps" data-x="apps"><button class="key" data-app="youtube">▶ يوتيوب</button><button class="key" data-app="livetv">البث المباشر</button><button class="key" data-app="netflix">نتفلكس</button></div>' +
         '<button class="btn ghost wide" data-a="shot">🖼 شاشة التلفزيون</button>' +
         '<img class="wtr-shot" data-x="shot" alt="" hidden>' +
-      '</div>' +
+      '</div></div>') +
       '<div class="panel">' +
         '<h2 class="panel-title">الربط</h2>' +
         '<p class="hint" data-x="paired" style="text-align:start;margin:0"></p>' +
@@ -204,7 +259,21 @@
       $a("open").disabled = !(direct() || bridgeOnline());
       // أزرار التلفزيون كله: مباشرة من ريموت البيت، أو عبر خادم البيت
       var sys = route("sys");
-      $("need").hidden = !!sys;
+      if (FULL){
+        var bon = bridgeOnline(), bst = bon ? cloud.bridge.st || {} : {};
+        $("need").hidden = bon;
+        $("need").textContent = !K ? "اربط بالتلفزيون أولاً (خانة الربط)، ثم اربط خادم البيت بنفس الرمز." :
+          "هذا الريموت يصل للتلفزيون عن طريق خادم البيت (الجهاز الشغّال بـ Termux)، من البيت أو من أي مكان. خادم البيت غير متصل الآن، فالأزرار معطّلة." +
+          (K && cloud.bridge && cloud.bridge.t ? " آخر ظهور له " + ago(now() - cloud.bridge.t) + "." : "");
+        $("bst").textContent = !bon ? "" : bst.prompt ? "وافق على طلب الإقران الظاهر على شاشة التلفزيون." :
+          bst.on === false ? "خادم البيت متصل، والتلفزيون مطفأ أو بعيد: زر التشغيل يوقظه." :
+          "خادم البيت متصل بالتلفزيون" + (bst.vol != null ? " · الصوت " + bst.vol + (bst.mu ? " (مكتوم)" : "") : "") +
+          (bst.ptr === false ? " · التلفزيون يمنع أزرار التنقل، فتعمل الأزرار التي لها بديل فقط" : "");
+        root.querySelectorAll("[data-f]").forEach(function(b){ b.disabled = !bon; });
+        $("pad").classList.toggle("off", !bon);
+        $a("txt").disabled = !bon;
+        paintApps(bst.apps);
+      } else $("need").hidden = !!sys;
       root.querySelectorAll("[data-s],[data-app]").forEach(function(b){
         var n = b.getAttribute("data-s");
         b.disabled = !sys || (n === "poweron" && sys !== "bridge") || (n === "home" && sys === "direct" && !pointer());
@@ -359,12 +428,12 @@
       if (s === "poweroff" && !confirm("إطفاء التلفزيون؟ تشغيله من الجوال يحتاج خادم البيت.")) return;
       D.sys(s).then(function(){ setAck("✓ تم", "ok"); }, function(e){ setAck(e.message, "bad"); });
     }
-    function openApp(kind){
+    function openApp(kind, title){
       lastAct = Date.now();
       var r = route("sys");
       if (!r) return setAck("تحتاج جهازاً في البيت", "bad");
       lastRoute = r; paint();
-      if (r === "bridge") return sendCloud("bridge", "app", {id: kind}, "فتح " + kind);
+      if (r === "bridge") return sendCloud("bridge", "app", {id: kind}, "فتح " + (title || kind));
       setAck("جارٍ الفتح…", "");
       D.app(kind).then(function(){ setAck("✓ فُتح", "ok"); }, function(e){ setAck(e.message, "bad"); });
     }
@@ -385,6 +454,94 @@
     root.querySelectorAll("[data-k]").forEach(function(el){ hold(el, function(){ webKey(el.getAttribute("data-k"), null); }); });
     root.querySelectorAll("[data-s]").forEach(function(el){ hold(el, function(){ sysCmd(el.getAttribute("data-s")); }); });
     root.querySelectorAll("[data-app]").forEach(function(el){ el.onclick = function(){ buzz(); openApp(el.getAttribute("data-app")); }; });
+
+    /* ---------- الريموت الكامل (عبر خادم البيت) ---------- */
+    function fullCmd(f, el){
+      lastAct = Date.now();
+      if (!bridgeOnline()) return setAck(K ? "خادم البيت غير متصل الآن" : "اربط بالتلفزيون أولاً (خانة الربط)", "bad");
+      lastRoute = "bridge"; paint();
+      var p = f.split(":"), c = p[0], v = p[1], label = (el && (el.getAttribute("aria-label") || el.textContent.trim())) || f;
+      if (c === "btn") return sendCloud("bridge", "btn", {k: v}, label);
+      if (c === "ch") return sendCloud("bridge", "ch", {d: +v}, label);
+      if (c === "media") return sendCloud("bridge", "media", {k: v}, label);
+      if (c === "screen") return sendCloud("bridge", "screen", {on: v === "1"}, label);
+      if (c === "app") return sendCloud("bridge", "app", {id: v}, "فتح " + label);
+      if (c === "del") return sendCloud("bridge", "del", {n: 1}, "مسح حرف");
+      if (c === "enter") return sendCloud("bridge", "enter", {}, "إدخال");
+    }
+    root.querySelectorAll("[data-f]").forEach(function(el){ hold(el, function(){ fullCmd(el.getAttribute("data-f"), el); }); });
+    var appsSig = null;
+    function paintApps(apps){
+      var box = $("apps"); if (!box) return;
+      var list = apps && apps.length ? apps : [["youtube", "▶ يوتيوب"], ["netflix", "نتفلكس"], ["livetv", "البث المباشر"]];
+      var sig = JSON.stringify(list);
+      if (sig === appsSig) return;
+      appsSig = sig; box.innerHTML = "";
+      list.forEach(function(a){
+        var b = document.createElement("button"); b.type = "button"; b.className = "key";
+        b.setAttribute("data-app", a[0]); b.textContent = a[1]; b.title = a[1];
+        b.onclick = function(){ buzz(); openApp(a[0], a[1]); };
+        box.appendChild(b);
+      });
+    }
+    function quiet(c, a){
+      if (!K || !bridgeOnline()) return;
+      lastAct = Date.now();
+      post({op:"send", k: K, cmd: {to: "bridge", c: c, a: a, id: rid()}}).then(function(j){
+        if (j.__status === 429) setAck("حركة كثيرة — تمهّل لحظة", "bad");
+        else if (j.__status === 401) unpaired();
+      }, function(){});
+    }
+    if (FULL){
+      var tabs = root.querySelectorAll("[data-tab]");
+      var setTab = function(t){
+        tabs.forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
+        root.querySelectorAll("[data-pane]").forEach(function(p){ p.hidden = p.getAttribute("data-pane") !== t; });
+        store.set("tab", t);
+      };
+      tabs.forEach(function(b){ b.onclick = function(){ buzz(); setTab(b.getAttribute("data-tab")); }; });
+      setTab(store.get("tab") === "tv" ? "tv" : "web");
+
+      $a("txt").onclick = function(){
+        var t = $("txt").value;
+        if (!t) return;
+        $("txt").value = ""; buzz();
+        if (!bridgeOnline()) return setAck("خادم البيت غير متصل الآن", "bad");
+        sendCloud("bridge", "text", {s: t.slice(0, 200)}, "كتابة «" + t.slice(0, 20) + "»");
+      };
+      $("txt").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); $a("txt").click(); } });
+
+      // لوحة اللمس: نجمع الحركة ونرسلها دفعة كل نصف ثانية تقريباً (كل دفعة أمر واحد)
+      var pad = $("pad"), last = null, moved = 0, ax = 0, ay = 0, ft = null, SENS = 1.6;
+      var flush = function(){
+        ft = null;
+        var dx = Math.max(-600, Math.min(600, Math.round(ax))), dy = Math.max(-600, Math.min(600, Math.round(ay)));
+        ax = ay = 0;
+        if (dx || dy) quiet("move", {dx: dx, dy: dy});
+      };
+      pad.addEventListener("pointerdown", function(e){
+        e.preventDefault(); try{ pad.setPointerCapture(e.pointerId); }catch(x){}
+        pad.classList.add("active"); last = {x: e.clientX, y: e.clientY}; moved = 0;
+      });
+      pad.addEventListener("pointermove", function(e){
+        if (!last) return;
+        var dx = e.clientX - last.x, dy = e.clientY - last.y;
+        if (!dx && !dy) return;
+        moved += Math.abs(dx) + Math.abs(dy); last = {x: e.clientX, y: e.clientY};
+        ax += dx * SENS; ay += dy * SENS;
+        if (!ft) ft = setTimeout(flush, 450);
+      });
+      var end = function(e){
+        if (!last) return;
+        pad.classList.remove("active");
+        if (moved < 8){ buzz(); quiet("click", {}); setAck("نقرة", ""); }
+        else { clearTimeout(ft); flush(); }
+        last = null; try{ pad.releasePointerCapture(e.pointerId); }catch(x){}
+      };
+      pad.addEventListener("pointerup", end);
+      pad.addEventListener("pointercancel", end);
+      pad.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    }
 
     $a("phone").onclick = function(){
       var s = ts(); if (!s.u) return;
@@ -550,6 +707,11 @@
     $("num").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); $a("go").click(); } });
 
     document.addEventListener("visibilitychange", function(){ if (!document.hidden){ lastAct = Date.now(); poll(); paint(); } });
+    // رابط ربط جديد فُتح على الصفحة نفسها (#k=…)
+    if (opts.hashToken) window.addEventListener("hashchange", function(){
+      var m = /[#&]k=([A-Za-z0-9-]{20,30})/.exec(location.hash), nk = m && cleanToken(m[1]);
+      if (nk && nk !== K){ K = nk; store.set("k", K); cloud = {now:0, at:0, tv:null, bridge:null, err:""}; setAck("✓ رُبط بالتلفزيون", "ok"); paint(); clearTimeout(timer); poll(); }
+    });
     setInterval(function(){ if (!document.hidden && active()) paint(); }, 2000);
 
     paintGroups(); paint(); poll(); loadList(false);

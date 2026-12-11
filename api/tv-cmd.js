@@ -103,7 +103,8 @@ function clientIp(req) {
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);
 const int = (v, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) && n >= lo && n <= hi ? n : null; };
 const TV_KEYS = ["up", "down", "left", "right", "ok", "back", "red", "green", "yellow", "blue", "info"];
-const BTN = /^(UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|RED|GREEN|YELLOW|BLUE|PLAY|PAUSE|STOP|CHANNELUP|CHANNELDOWN|VOLUMEUP|VOLUMEDOWN|MUTE|[0-9])$/;
+const BTN = /^(UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|QMENU|INFO|GUIDE|LIST|CC|SEARCH|DASH|RED|GREEN|YELLOW|BLUE|PLAY|PAUSE|STOP|REWIND|FASTFORWARD|CHANNELUP|CHANNELDOWN|VOLUMEUP|VOLUMEDOWN|MUTE|[0-9])$/;
+const MEDIA = ["play", "pause", "stop", "rewind", "forward"];
 function cleanCmd(cmd) {
   if (!cmd || typeof cmd !== "object") return null;
   const to = cmd.to === "bridge" ? "bridge" : "tv";
@@ -132,7 +133,14 @@ function cleanCmd(cmd) {
       case "app": if (!/^[\w.-]{1,80}$/.test(str(a.id, 80))) return null; args = { id: str(a.id, 80) }; break;
       case "power": args = { on: !!a.on }; break;
       case "screen": args = { on: !!a.on }; break;
-      case "mute": case "webtv": case "ping": break;
+      case "media": if (MEDIA.indexOf(a.k) < 0) return null; args = { k: a.k }; break;
+      case "ch": args = { d: a.d < 0 ? -1 : 1 }; break;
+      // الكتابة في مربعات البحث على التلفزيون (نص قصير فقط)
+      case "text": { const t = str(a.s, 200); if (!t) return null; args = { s: t }; break; }
+      case "del": args = { n: int(a.n, 1, 50) || 1 }; break;
+      // لوحة اللمس: حركة المؤشر مجمّعة
+      case "move": { const dx = int(a.dx, -600, 600), dy = int(a.dy, -600, 600); if (dx === null || dy === null || (!dx && !dy)) return null; args = { dx, dy }; break; }
+      case "mute": case "webtv": case "ping": case "enter": case "click": break;
       default: return null;
     }
   }

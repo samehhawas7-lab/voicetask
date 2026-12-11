@@ -1,6 +1,6 @@
 /* يكفي ليُفتح الريموت كتطبيق؛ الشبكة أولاً دائماً ثم النسخة المحفوظة عند انقطاعها.
    طلبات /api لا تمرّ من هنا أبداً (الأوامر يجب أن تكون حيّة) */
-var CACHE = "tvremote-v1", SHELL = ["/remote/", "/remote/core.js", "/remote/manifest.webmanifest"];
+var CACHE = "tvremote-v2", SHELL = ["/remote/", "/remote/core.js", "/remote/manifest.webmanifest"];
 self.addEventListener("install", function(e){ self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(SHELL); }).catch(function(){})); });
 self.addEventListener("activate", function(e){
   e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf("tvremote-") === 0 && k !== CACHE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); }));

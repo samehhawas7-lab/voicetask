@@ -208,8 +208,10 @@ function createBridge(opts) {
   const SSAP_BTN = {
     VOLUMEUP: "ssap://audio/volumeUp", VOLUMEDOWN: "ssap://audio/volumeDown",
     CHANNELUP: "ssap://tv/channelUp", CHANNELDOWN: "ssap://tv/channelDown",
-    PLAY: "ssap://media.controls/play", PAUSE: "ssap://media.controls/pause", STOP: "ssap://media.controls/stop"
+    PLAY: "ssap://media.controls/play", PAUSE: "ssap://media.controls/pause", STOP: "ssap://media.controls/stop",
+    REWIND: "ssap://media.controls/rewind", FASTFORWARD: "ssap://media.controls/fastForward"
   };
+  const MEDIA = { play: "play", pause: "pause", stop: "stop", rewind: "rewind", forward: "fastForward" };
   async function button(name) {
     try {
       const p = await getPointer();
@@ -233,7 +235,8 @@ function createBridge(opts) {
     apps = r.launchPoints || []; appsAt = Date.now();
     return apps;
   }
-  const KINDS = { youtube: /youtube/i, netflix: /netflix/i, livetv: /livetv|live\s*tv/i, browser: /browser/i };
+  const KINDS = { youtube: /youtube/i, netflix: /netflix/i, livetv: /livetv|live\s*tv/i, browser: /browser/i,
+    input: /inputcommon|externalinput|hdmi/i, settings: /settings/i };
   async function appId(kind) {
     const list = await launchPoints().catch(() => []);
     if (list.some((a) => a.id === kind)) return kind;
@@ -285,6 +288,13 @@ function createBridge(opts) {
         return ask("ssap://system/turnOff");
       case "screen":
         return ask(a.on ? "ssap://com.webos.service.tvpower/power/turnOnScreen" : "ssap://com.webos.service.tvpower/power/turnOffScreen");
+      case "media": return ask("ssap://media.controls/" + (MEDIA[a.k] || "play"));
+      case "ch": return ask(a.d < 0 ? "ssap://tv/channelDown" : "ssap://tv/channelUp");
+      case "text": return ask("ssap://com.webos.service.ime/insertText", { text: String(a.s || ""), replace: false });
+      case "del": return ask("ssap://com.webos.service.ime/deleteCharacters", { count: a.n || 1 });
+      case "enter": return ask("ssap://com.webos.service.ime/sendEnterKey");
+      case "move": { const p = await getPointer(); p.send("type:move\ndx:" + (a.dx | 0) + "\ndy:" + (a.dy | 0) + "\ndown:0\n\n"); return; }
+      case "click": { const p = await getPointer(); p.send("type:click\n\n"); return; }
       case "ping": return;
     }
     throw new Error("أمر غير معروف");
@@ -295,6 +305,11 @@ function createBridge(opts) {
     if (ready) {
       try { const f = await ask("ssap://com.webos.applicationManager/getForegroundAppInfo", null, 3000); st.app = f.appId || ""; } catch {}
       try { const v = await ask("ssap://audio/getVolume", null, 3000); st.vol = v.volume != null ? v.volume : (v.volumeStatus && v.volumeStatus.volume); st.mu = !!(v.muted || v.mute); } catch {}
+      // تطبيقات التلفزيون لشبكة التطبيقات في ريموت الجوال (الاسم والمعرّف فقط)
+      try {
+        const list = await launchPoints();
+        st.apps = list.filter((x) => x && x.id && x.title).slice(0, 40).map((x) => [String(x.id).slice(0, 80), String(x.title).slice(0, 30)]);
+      } catch {}
     }
     if (fail) st.fail = fail;
     return st;

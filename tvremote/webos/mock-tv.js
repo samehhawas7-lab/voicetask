@@ -174,6 +174,7 @@ pointerWss.on("connection", (ws) => {
     const text = raw.toString();
     const name = (text.match(/name:(\w+)/) || [])[1];
     if (name) log.push({ type: "button", name });
+    else { const t = (text.match(/type:(\w+)/) || [])[1]; if (t) log.push({ type: "pointer_" + t, dx: +((text.match(/dx:(-?\d+)/) || [])[1] || 0) }); }
   });
 });
 

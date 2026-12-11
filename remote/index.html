@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="/remote/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/watch/icon-192.png">
-<title>ريموت تلفزيون الويب</title>
+<title>ريموت التلفزيون</title>
 <style>
 /* نفس ألوان وأزرار ريموت البيت (tv.html) ليبدو الريموتان واحداً */
 :root{
@@ -93,7 +93,7 @@ input::placeholder{color:#5c6579}
 </style>
 </head>
 <body>
-<div class="head"><h1>ريموت تلفزيون الويب</h1><a href="/watch/">القنوات على الجوال ←</a></div>
+<div class="head"><h1>ريموت التلفزيون</h1><a href="/watch/">القنوات على الجوال ←</a></div>
 <div id="app"><p class="hint">جارٍ التحميل…</p></div>
 <p class="howto" id="howto" hidden>لإضافة الريموت للشاشة الرئيسية في الآيفون: زر المشاركة ⬆︎ في سفاري ثم «إضافة إلى الشاشة الرئيسية». افعلها بعد الربط ليبقى الرمز مع الأيقونة.</p>
 <script src="/remote/core.js"></script>
@@ -102,7 +102,7 @@ input::placeholder{color:#5c6579}
 (function(){
   var standalone = window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
   if (!window.WebTVRemote){ document.getElementById("app").innerHTML = '<p class="hint">تعذّر تحميل الريموت. تحقّق من الإنترنت ثم أعد فتح الصفحة.</p>'; return; }
-  WebTVRemote.mount(document.getElementById("app"), {site: location.origin, hashToken: true});
+  WebTVRemote.mount(document.getElementById("app"), {site: location.origin, hashToken: true, full: true});
   if (!standalone) document.getElementById("howto").hidden = false;
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/remote/sw.js", {scope: "/remote/"}).catch(function(){});
 })();
