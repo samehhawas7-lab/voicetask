@@ -66,6 +66,11 @@ function readBody(req) {
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  // الريموت (tv.html) قد يُفتح من خادم البيت، فيطلب من نطاق آخر
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
   const send = (status, obj) => { res.statusCode = status; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.end(JSON.stringify(obj)); };
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) return send(500, { error: "storage_not_configured" });
   try {
