@@ -1,6 +1,6 @@
 /* يجعل الصفحة قابلة للتثبيت كتطبيق. يخزّن ملفات الواجهة فقط (لا البثّ):
    الشبكة أولاً حتى تصل التحديثات فوراً، والنسخة المخزّنة عند انقطاع الاتصال. */
-const CACHE = 'tvweb-v8';
+const CACHE = 'tvweb-v9';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

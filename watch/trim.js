@@ -24,7 +24,7 @@
       var rank = function(c){
         var g = c.group || "";
         if (fav[c.id]) return 0;
-        if (g === "+18") return 4;
+        if (g === "+18" || g === "خاصة") return 4;
         if (/^عربي · /.test(g)) return 2;
         if (/^أجنبي · /.test(g)) return 3;
         return 1; // ما أضفته بنفسك

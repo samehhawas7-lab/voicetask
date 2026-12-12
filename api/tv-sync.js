@@ -10,6 +10,7 @@
 //                                    (replaces: معرّف قديم للجهاز نفسه يُحذف من الإحصائيات)
 // الأجهزة التي لم ترسل منذ أكثر من يومين تُحذف من الإحصائيات مع قوائمها.
 //   POST {code, add, favAdd}        → يضيف القنوات والمفضّلة ويعيد القائمة كاملة (تُنشأ عند أول إضافة)
+//   POST {code, nums:{look, take, seed}} → أرقام القنوات الثابتة المشتركة بين الأجهزة (انظر numbers أدناه)
 // التطبيق يستخدم الرمز 00000000 تلقائياً؛ الحذف يبقى على كل جهاز ولا يُرسل هنا.
 // ============================================================
 
@@ -72,6 +73,41 @@ function cleanChannel(c) {
 }
 const urls = (a) => (Array.isArray(a) ? a : []).map(u => str(u, 2000)).filter(Boolean);
 
+// ---------- أرقام القنوات الثابتة ----------
+// كل رابط قناة يأخذ رقماً مرة واحدة ولا يتغيّر بعدها، ويبقى نفسه على كل الأجهزة.
+// الخطة تُنشأ مرة واحدة من ترتيب التلفزيون (seed) حتى تبقى أرقامه كما اعتادها المستخدم،
+// وكل قناة جديدة بعد ذلك تأخذ الرقم التالي. الرقم لا يُعاد استخدامه حتى لو حُذفت القناة.
+//   look: روابط يُسأل عن أرقامها فقط (قنوات قيد الفحص قد تُحذف)
+//   take: روابط تأخذ رقماً جديداً إن لم يكن لها رقم
+//   seed: [[رابط، رقم]…] من التلفزيون، يُستخدم فقط إن لم توجد خطة بعد
+// الجواب: {m:{رابط: رقم}} للروابط المطلوبة فقط، أو {wait:true} إن لم توجد خطة ولم يُرسل seed.
+const MAX_NUMS = 40000;
+async function numbers(code, q) {
+  const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n).map(u => str(u, 2000)).filter(u => /^https?:\/\//i.test(u));
+  const look = list(q.look, 30000), take = list(q.take, 30000);
+  let plan = await load("nums_" + code), changed = false;
+  if (!plan || !plan.m) {
+    const seed = (Array.isArray(q.seed) ? q.seed : []).slice(0, 30000);
+    if (seed.length < 20) return { wait: true };
+    plan = { m: {}, n: 1, t: Date.now(), seeded: seed.length };
+    const used = {};
+    seed.forEach(r => {
+      if (!Array.isArray(r)) return;
+      const u = str(r[0], 2000), no = parseInt(r[1], 10);
+      if (!/^https?:\/\//i.test(u) || !(no >= 1 && no <= 1e6) || plan.m[u] || used[no]) return;
+      plan.m[u] = no; used[no] = 1; if (no >= plan.n) plan.n = no + 1;
+    });
+    changed = true;
+  }
+  let count = Object.keys(plan.m).length;
+  take.forEach(u => { if (!plan.m[u] && count < MAX_NUMS) { plan.m[u] = plan.n++; count++; changed = true; } });
+  if (changed) { plan.t = Date.now(); await store("nums_" + code, plan); }
+  const out = {};
+  look.concat(take, (Array.isArray(q.seed) ? q.seed : []).map(r => Array.isArray(r) ? str(r[0], 2000) : ""))
+    .forEach(u => { if (plan.m[u]) out[u] = plan.m[u]; });
+  return { m: out, n: plan.n };
+}
+
 function readBody(req) {
   if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
   return new Promise((resolve) => {
@@ -121,6 +157,7 @@ module.exports = async (req, res) => {
 
     const code = str(b.code, 20);
     if (!/^\d{8}$/.test(code)) return send(400, { error: "bad_code" });
+    if (b.nums && typeof b.nums === "object") return send(200, await numbers(code, b.nums));
     if (b.stats && typeof b.stats === "object") {
       const d = b.stats, id = str(d.device, 40).replace(/[^\w-]/g, "");
       if (!id) return send(400, { error: "bad_device" });

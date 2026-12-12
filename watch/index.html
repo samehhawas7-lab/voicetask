@@ -296,8 +296,8 @@ html.tv button:focus,html.tv input:focus,html.tv textarea:focus,html.tv .plist:f
       <div class="row" id="publicBtns"></div>
       <p class="hint" style="margin-top:16px">«كل القنوات» يعمل تلقائياً: يضيف قنوات كل الدول، ثم كل القنوات الناطقة بالعربية والقنوات بلا دولة وكل قنوات الأفلام (بدون قنوات البالغين)، ويعيد البحث عن قنوات جديدة كل أسبوع: يفحص كل دولة ويحذف معطّلاتها ثم ينتقل للتالية. قد يستغرق ساعات، ويمكنك إيقافه ثم متابعته لاحقاً من حيث توقّف.</p>
       <div class="row"><button type="button" class="btn primary" id="doBulk">كل القنوات</button></div>
-      <p class="hint" style="margin-top:16px">«قنوات +18 فقط» يمرّ على نفس قوائم الدول ويضيف قنوات البالغين وحدها في مجموعة «+18»، ولا يضيف غيرها. «كل القنوات» لا يضيف أيّ قناة للبالغين.</p>
-      <div class="row"><button type="button" class="btn" id="doBulkAdult">قنوات +18 فقط</button></div>
+      <p class="hint" style="margin-top:16px">«القائمة الخاصة» تضيف قنوات البالغين وحدها في قسم «خاصة» منفصل، لا يظهر في «الكل» ولا عند التقليب بين القنوات، ويُفتح فقط من زرّ قسمه. «كل القنوات» لا يضيف أيّ قناة للبالغين.</p>
+      <div class="row"><button type="button" class="btn" id="doBulkAdult">القائمة الخاصة</button></div>
     </div>
     <div data-pane="epg" hidden>
       <p class="hint">دليل البرامج بصيغة XMLTV (‎.xml‎ أو ‎.xml.gz‎). إن كانت قائمة M3U تحتوي رابط الدليل (url-tvg) يُحمَّل تلقائياً. تُربط القنوات بالدليل عبر tvg-id أو بالاسم.</p>
@@ -460,7 +460,7 @@ var KNOWN_GROUPS = null;
 function fixGroup(g){
   if (!g || g.indexOf("\uFFFD") < 0) return g;
   if (!KNOWN_GROUPS){
-    KNOWN_GROUPS = ["أفلام", "قنوات أجنبية", "+18", "تجريبية", "القنوات العربية", "قنوات السعودية", "أخبار من العالم"];
+    KNOWN_GROUPS = ["أفلام", "قنوات أجنبية", "+18", "خاصة", "تجريبية", "القنوات العربية", "قنوات السعودية", "أخبار من العالم"];
     ["عربي","أجنبي"].forEach(function(r){ ["أخبار","أفلام","مسلسلات","رياضة","أطفال","دينية","وثائقية وتعليمية","موسيقى","منوعات","عامة"].forEach(function(c){ KNOWN_GROUPS.push(r + " · " + c); }); });
   }
   var re = new RegExp("^" + g.split(/\uFFFD+/).map(function(p){ return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join(".{1,2}") + "$");
@@ -476,9 +476,16 @@ function fixGroup(g){
 (function(){
   var moved = 0;
   state.channels.forEach(function(c){
-    if (c.group === "+18" && /adult/i.test(c.name) && /animation|cartoon|swim|pop|music|contemporary|hits|rock|soul|jazz|radio/i.test(c.name)){ c.group = "أجنبي · عامة"; moved++; }
+    if ((c.group === "+18" || c.group === "خاصة") && /adult/i.test(c.name) && /animation|cartoon|swim|pop|music|contemporary|hits|rock|soul|jazz|radio/i.test(c.name)){ c.group = "أجنبي · عامة"; moved++; }
   });
   if (moved){ try{ localStorage.setItem("tvweb.v1", JSON.stringify(state)); }catch(e){} }
+})();
+// قسم قنوات البالغين كان اسمه «+18»: صار «خاصة»، قائمة منفصلة لا تظهر في «الكل» ولا عند التقليب
+(function(){
+  var n = 0;
+  state.channels.forEach(function(c){ if (c.group === "+18"){ c.group = "خاصة"; n++; } });
+  if (state.group === "+18"){ state.group = "خاصة"; n++; }
+  if (n) save();
 })();
 // روابط جاهزة ثبت أنها لا تعمل خارج تطبيقاتها: تُزال من الأجهزة التي أضافتها
 var DEAD = /^https:\/\/(shd-gcp-live\.edgenextcdn\.net|amg01753-narrativeuk-[^\/]*\.amagi\.tv|dbrb49pjoymg4\.cloudfront\.net|d3pxo1qcgzxtxs\.cloudfront\.net)\//;
@@ -537,7 +544,7 @@ function addChannels(list){
   var up = mine.map(syncChannel);
   if (onTV) list.forEach(function(c){ c.logo = ""; }); // الشعارات لا تُعرض على التلفزيون وتستهلك ذاكرته
   save(); renderGroups(); renderList(true);
-  syncOp("add", up);
+  syncOp("add", up); numSoon();
   return added;
 }
 
@@ -567,13 +574,23 @@ function setGroup(k){
   state.group = k; save(); renderGroups(); sel = 0; renderList();
   var on = $("groups").querySelector(".on"); if (on) on.scrollIntoView({inline:"center", block:"nearest"});
 }
-function numberOf(c){ return state.channels.indexOf(c) + 1; }
+// رقم القناة ثابت: يأتي من خطة الأرقام المشتركة بين الأجهزة (c.no) ولا يتغيّر بالحذف أو الإضافة.
+// قبل وصول الخطة إلى الجهاز يبقى الرقم ترتيبها في القائمة كما كان.
+function numberOf(c){ return state.numPlan ? (c.no || 0) : state.channels.indexOf(c) + 1; }
+function numLabel(c){ var n = numberOf(c); return n ? n + " · " : ""; }
+function byNumber(n){
+  n = parseInt(n, 10); if (!(n > 0)) return null;
+  if (!state.numPlan) return state.channels[n - 1] || null;
+  for (var i = 0; i < state.channels.length; i++) if (state.channels[i].no === n) return state.channels[i];
+  return null;
+}
 function renderList(keep){
   var box0 = $("list"), oldTop = box0.scrollTop, oldRendered = rendered;
   var q = $("q").value.trim().toLowerCase();
   view = state.channels.filter(function(c){
     if (state.group === FAV && state.favs.indexOf(c.id) < 0) return false;
     if (state.group !== ALL && state.group !== FAV && c.group !== state.group) return false;
+    if (state.group === ALL && c.group === ADULT_GROUP) return false; // القسم الخاص يُفتح من زرّه فقط
     return !q || c.name.toLowerCase().indexOf(q) >= 0 || String(numberOf(c)) === q;
   });
   if (sel >= view.length) sel = Math.max(0, view.length-1);
@@ -610,7 +627,7 @@ function makeItem(c, i){
     b.setAttribute("role","option"); b.tabIndex = -1; b.dataset.i = i;
     var showLogo = c.logo && !onTV; // الشعارات تستهلك ذاكرة التلفزيون
     var th = '<div class="thumb">' + (showLogo ? '<img loading="lazy" alt="" referrerpolicy="no-referrer">' : esc(initials(c.name))) + '</div>';
-    b.innerHTML = '<span class="num">'+numberOf(c)+'</span>' + th +
+    b.innerHTML = '<span class="num">'+(numberOf(c) || "")+'</span>' + th +
       '<span class="meta"><div class="nm"></div><div class="gp"></div></span>' +
       (state.favs.indexOf(c.id)>=0 ? '<span class="star">★</span>' : '') +
       subMark(c) + healthMark(h);
@@ -729,7 +746,11 @@ function diagnose(c, player, detail){
 var zapDir = 0, zapSkips = 0, zapCh = null, skipT, stallT;
 function zap(d, auto){
   // التنقّل بين القنوات بالترتيب الحالي للقائمة المعروضة (أو كل القنوات إن كانت الحالية خارجها)
-  var list = view.length && current && view.indexOf(current) >= 0 ? view : state.channels;
+  var list = view.length && current && view.indexOf(current) >= 0 ? view : null;
+  if (!list){
+    var priv = !!(current && current.group === ADULT_GROUP);
+    list = state.channels.filter(function(c){ return (c.group === ADULT_GROUP) === priv; });
+  }
   if (!list.length) return;
   var i = current ? list.indexOf(current) : -1, next = null;
   for (var n = 1; n <= Math.min(list.length, 50); n++){
@@ -871,7 +892,7 @@ var osdT;
 function showOsd(){
   if (!current) return;
   var o = $("osd");
-  o.innerHTML = '<div class="big">'+numberOf(current)+'</div><div><div class="t"></div><div class="s"></div></div>';
+  o.innerHTML = '<div class="big">'+(numberOf(current) || "")+'</div><div><div class="t"></div><div class="s"></div></div>';
   o.querySelector(".t").textContent = current.name;
   o.querySelector(".s").textContent = current.group || "";
   var nn = nowNext(current);
@@ -885,7 +906,7 @@ function showOsd(){
   osdT = setTimeout(function(){ o.classList.add("hide"); }, nn.now ? 5000 : 3500);
 }
 function updateBar(){
-  $("barTitle").textContent = current ? numberOf(current) + " · " + current.name : "";
+  $("barTitle").textContent = current ? numLabel(current) + current.name : "";
   $("btnFav").textContent = current && state.favs.indexOf(current.id) >= 0 ? "★" : "☆";
 }
 var idleT;
@@ -896,12 +917,12 @@ $("stage").addEventListener("touchstart", wake, {passive:true});
 /* ---------------- إدخال رقم القناة ---------------- */
 var numBuf = "", numT;
 function typeDigit(d){
-  numBuf = (numBuf + d).slice(-4);
+  numBuf = (numBuf + d).slice(-5);
   var nb = $("numbuf"); nb.hidden = false; nb.textContent = numBuf;
   clearTimeout(numT);
   numT = setTimeout(function(){
     nb.hidden = true;
-    var c = state.channels[parseInt(numBuf,10)-1]; numBuf = "";
+    var c = byNumber(numBuf); numBuf = "";
     if (c) play(c); else toast("لا توجد قناة بهذا الرقم");
   }, 1300);
 }
@@ -1160,7 +1181,7 @@ function updateManage(){
 }
 $("doExport").onclick = function(){
   var txt = "#EXTM3U" + (state.epgUrl ? ' url-tvg="'+state.epgUrl+'"' : "") + "\n" + state.channels.map(function(c){
-    return '#EXTINF:-1' + (c.tvgId ? ' tvg-id="'+c.tvgId+'"' : "") + ' tvg-logo="'+c.logo+'" group-title="'+c.group+'",'+c.name+"\n"+c.url;
+    return '#EXTINF:-1' + (numberOf(c) ? ' tvg-chno="'+numberOf(c)+'"' : "") + (c.tvgId ? ' tvg-id="'+c.tvgId+'"' : "") + ' tvg-logo="'+c.logo+'" group-title="'+c.group+'",'+c.name+"\n"+c.url;
   }).join("\n") + "\n";
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], {type:"audio/x-mpegurl"}));
@@ -1390,7 +1411,7 @@ function dayLabel(t){
 }
 function renderGuide(scroll){
   var c = guideCh, th = $("gThumb");
-  $("gName").textContent = numberOf(c) + " · " + c.name;
+  $("gName").textContent = numLabel(c) + c.name;
   $("gSub").textContent = c.group || "";
   th.textContent = "";
   if (c.logo && !onTV){ var im = document.createElement("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = c.logo; im.onerror = function(){ th.textContent = initials(c.name); }; th.appendChild(im); }
@@ -1521,6 +1542,7 @@ function checkAll(opts){
       setCheck(label + "انتهى الفحص: أُبقيت " + ok + " قناة تعمل، وحُذفت " + dead + " معطّلة.", 0);
     } else setCheck(label + "تعمل " + ok + " من " + checked.length + " قناة على جهازك" + (dead ? "، و" + dead + " لا تعمل." : "."), dead);
     if (opts.onDone) opts.onDone(ok, dead, unchecked);
+    numSoon(); // القنوات التي ثبت أنها تعمل تأخذ أرقامها الآن
   }
   for (var k = 0; k < Math.min(onTV ? 3 : 6, list.length); k++) next(); // ست قنوات معاً (ثلاث على التلفزيون)
   return true;
@@ -1549,7 +1571,7 @@ var PUBLIC = [
   ["أخبار من العالم", "https://iptv-org.github.io/iptv/categories/news.m3u"],
   ["أفلام", "https://iptv-org.github.io/iptv/categories/movies.m3u"]
 ];
-var ADULT = /(^|[^a-z])(xxx|porn|erotic|sex)([^a-z]|$)/i, ADULT_GROUP = "+18";
+var ADULT = /(^|[^a-z])(xxx|porn|erotic|sex)([^a-z]|$)/i, ADULT_GROUP = "خاصة";
 /* تقسيم القنوات حسب النوع: عربي أولاً ثم أجنبي */
 var CAT_OF = {news:"أخبار", business:"أخبار", weather:"أخبار", legislative:"أخبار",
   movies:"أفلام", classic:"أفلام", series:"مسلسلات", sports:"رياضة", outdoor:"رياضة",
@@ -1565,7 +1587,7 @@ function catGroup(raw, code){
   return (ARAB[code] ? "عربي" : "أجنبي") + " · " + (CAT_OF[first] || "عامة");
 }
 // يرتّب القنوات المستوردة ويستبعد روابط http.
-// adultOnly: قنوات البالغين وحدها في مجموعة +18؛ وإلا تُستبعد قنوات البالغين كلياً
+// adultOnly: قنوات البالغين وحدها في القسم الخاص؛ وإلا تُستبعد قنوات البالغين كلياً
 function prepImport(list, group, adultOnly, code){
   return list.filter(function(c){
     if (!/^https:/i.test(c.url)) return false;
@@ -1612,7 +1634,7 @@ var BULK_CODES = ("sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so d
   "ws xk yt za zm zw int").split(" ");
 // إضافةً للدول: قائمة كل قنوات الأفلام، وقائمة قنوات البالغين كاملة
 // بعد الدول: كل القنوات الناطقة بالعربية (من أي دولة)، والقنوات بلا دولة، وكل قنوات الأفلام
-var EXTRA = {all:[["languages/ara","القنوات العربية","sa"], ["countries/undefined","قنوات بلا دولة","int"], ["categories/movies","أفلام عالمية","int"]], adult:[["categories/xxx","+18","int"]]};
+var EXTRA = {all:[["languages/ara","القنوات العربية","sa"], ["countries/undefined","قنوات بلا دولة","int"], ["categories/movies","أفلام عالمية","int"]], adult:[["categories/xxx","القائمة الخاصة","int"]]};
 var EXTRA_V = 2, REFRESH_DAYS = 7;
 // التلفزيون: ذاكرته لا تتّسع لكل الدول، فيأخذ العربية ثم أهم القوائم حتى حدّ أقصى من القنوات
 var TV_CODES = "sa ae eg kw qa bh om iq jo lb ps sy ye ma dz tn ly sd mr so dj km".split(" ");
@@ -1637,7 +1659,7 @@ function bulkSrc(mode, i){
   return {url:"https://iptv-org.github.io/iptv/" + e[0] + ".m3u", code:e[2], name:e[1]};
 }
 var bulkStop = false, bulkRunning = null; // null أو "all" أو "adult"
-var BULK_BTN = {all:"doBulk", adult:"doBulkAdult"}, BULK_NAME = {all:"كل القنوات", adult:"قنوات +18 فقط"};
+var BULK_BTN = {all:"doBulk", adult:"doBulkAdult"}, BULK_NAME = {all:"كل القنوات", adult:"القائمة الخاصة"};
 function bkey(mode){ return mode === "adult" ? "tvweb.bulk.adult" : "tvweb.bulk"; }
 var regionName = (function(){
   var dn = null; try{ dn = new Intl.DisplayNames(["ar"], {type:"region"}); }catch(e){}
@@ -1683,7 +1705,7 @@ function bulkStep(p){
   if (p.next >= len) return bulkEnd(p, "اكتملت " + BULK_NAME[p.mode] + ".", true);
   if (onTV && state.channels.length >= TV_CAP){ p.next = len; return bulkEnd(p, "وصل التلفزيون إلى الحدّ الأقصى (" + TV_CAP + " قناة) حتى لا تمتلئ ذاكرته.", true); }
   var src = bulkSrc(p.mode, p.next), code = src.code, name = src.name, adultOnly = p.mode === "adult";
-  var label = (adultOnly ? "+18 " : "") + "(" + (p.next + 1) + "/" + len + ") " + name;
+  var label = "(" + (p.next + 1) + "/" + len + ") " + name;
   setCheck(label + ": جارٍ التحميل…"); showDl();
   var url = src.url, ctl = window.AbortController ? new AbortController() : null, late = false;
   // قائمة لا تصل خلال 45 ثانية لا توقف التنزيل: نتجاوزها ونكمل
@@ -1817,7 +1839,7 @@ function applySync(doc){
     if (c && !unfav[u] && state.favs.indexOf(c.id) < 0){ state.favs.push(c.id); favd++; }
   });
   if (!added && !favd) return;
-  save(); renderGroups(); renderList(true); updateBar();
+  save(); renderGroups(); renderList(true); updateBar(); numSoon();
   if (added) toast("أُضيفت " + added + " قناة من أجهزتك الأخرى");
 }
 function updateSync(msg){ $("syncInfo").textContent = msg || "المزامنة مفعّلة."; }
@@ -1836,7 +1858,54 @@ $("doSyncNow").onclick = function(){ updateSync("جارٍ المزامنة…");
   }
   updateSync(); syncNow();
 })();
-document.addEventListener("visibilitychange", function(){ if (!document.hidden) syncNow(); });
+document.addEventListener("visibilitychange", function(){ if (!document.hidden){ syncNow(); numSoon(); } });
+
+/* ---------------- أرقام ثابتة للقنوات ---------------- */
+// كل رابط قناة يأخذ رقماً واحداً من الخادم ويبقى له: لا يتغيّر إذا حُذفت قنوات قبله أو أُضيفت قنوات أثناء التنزيل،
+// وهو نفسه على التلفزيون والجوال. الخطة تبدأ من ترتيب التلفزيون الحالي (أول مرة يُفتح بعد هذا التحديث)
+// حتى تبقى أرقامه كما هي، وكل قناة جديدة بعد ذلك تأخذ الرقم التالي. الرقم المحذوف لا يُعطى لقناة أخرى.
+var nsT = null, nsBusy = false, nsAgain = false, nsFull = true, nsWaitAt = 0;
+function numSoon(full){ if (full) nsFull = true; clearTimeout(nsT); nsT = setTimeout(numSync, 3000); }
+function numSync(){
+  if (nsBusy){ nsAgain = true; return; }
+  var full = nsFull, seed = null, look = [], take = [];
+  if (!state.numPlan){
+    // التلفزيون الذي اكتملت قائمته يبدأ الخطة بأرقامه الحالية
+    if (onTV && state.channels.length >= 50 && (state.bulkDoneAt || bulkPos("all").next >= bulkLen("all")))
+      seed = state.channels.map(function(c, i){ return [c.url, i + 1]; });
+    else if (!full && Date.now() - nsWaitAt < 600000) return; // لا خطة بعد: نسأل عند الفتح أو كل عشر دقائق
+    full = true;
+  }
+  nsFull = false;
+  if (!seed) state.channels.forEach(function(c){
+    if (!full && c.no) return;
+    (health[c.id] === 2 ? look : take).push(c.url); // ما زالت قيد الفحص: تُسأل عن رقمها ولا تأخذ رقماً جديداً
+  });
+  if (!seed && !look.length && !take.length) return;
+  nsBusy = true;
+  fetch(SYNC_API, {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({code: syncCode(), nums: seed ? {seed: seed} : {look: look, take: take}})})
+  .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(function(d){
+    nsBusy = false;
+    if (d && d.wait) nsWaitAt = Date.now();
+    else if (d && d.m) applyNums(d.m);
+    if (nsAgain){ nsAgain = false; numSoon(); }
+  }).catch(function(){ nsBusy = false; nsAgain = false; });
+}
+function applyNums(m){
+  var changed = 0, first = !state.numPlan;
+  state.channels.forEach(function(c){ var no = m[c.url]; if (no && c.no !== no){ c.no = no; changed++; } });
+  state.numPlan = true;
+  if (!changed && !first) return;
+  var keep = view[sel];
+  var idx = state.channels.map(function(c, i){ return [c.no || 1e9, i, c]; });
+  idx.sort(function(a, b){ return a[0] - b[0] || a[1] - b[1]; }); // القائمة بترتيب الأرقام، وما لم يأخذ رقماً بعد في آخرها
+  state.channels = idx.map(function(x){ return x[2]; });
+  save(); renderGroups(); renderList(true); updateBar();
+  var k = keep ? view.indexOf(keep) : -1; if (k >= 0 && k !== sel){ sel = k; renderList(true); }
+}
+setTimeout(function(){ numSoon(true); }, 1000);
 
 // يرسل أعداد القنوات وأسماءها وأقسامها (بلا الروابط) لتُعرف قائمة كل جهاز من خارج التطبيق
 var statsAt = 0, statsT = null, statsOld = null;
@@ -1898,7 +1967,7 @@ renderGroups(); renderList();
 var startCh = byId(state.last);
 // ?ch=رقم يفتح قناة بعينها (يستخدمه الريموت حين لا تصل الأزرار إلى الصفحة)
 var chParam = /[?&]ch=(\d{1,5})\b/.exec(location.search);
-if (chParam && state.channels[parseInt(chParam[1], 10) - 1]) startCh = state.channels[parseInt(chParam[1], 10) - 1];
+if (chParam && byNumber(chParam[1])) startCh = byNumber(chParam[1]);
 // #play=… من زرّ «شاهد على الجوال»: نفس القناة المعروضة على التلفزيون
 var playHash = /^#play=(.+)$/.exec(location.hash);
 if (playHash){
@@ -1956,7 +2025,7 @@ if (!state.autoBulk && !state.autoAdult && state.bulkDoneAt && Date.now() - stat
 setTimeout(function(){
   if (bulkRunning || checking) return;
   if (state.autoBulk){ toast("جارٍ إضافة كل القنوات وتقسيمها…"); startBulk("all"); }
-  else if (state.autoAdult){ toast("جارٍ إضافة قنوات +18…"); startBulk("adult", true); }
+  else if (state.autoAdult){ toast("جارٍ تحديث القوائم…"); startBulk("adult", true); }
 }, 1500);
 if (onTV){ setFull(true); if (!current) openList(); }
 if (state.epgUrl && Date.now() - epg.fetched > EPG_MAX_AGE) loadEpgUrl(state.epgUrl, true);
@@ -1969,7 +2038,7 @@ window.__tvweb = {
   sel: function(i){ if (typeof i === "number") sel = i; return sel; },
   play: play, zap: zap, onKey: onKey, cycleSubs: cycleSubs, subInfo: subInfo, typeDigit: typeDigit, toggleFav: toggleFav, toggleFit: toggleFit,
   openList: openList, closeList: closeList, listOpen: listOpen, isFull: isFull, setFull: setFull,
-  openGuide: openGuide, setGroup: setGroup, renderList: renderList, numberOf: numberOf, byId: byId,
+  openGuide: openGuide, setGroup: setGroup, renderList: renderList, numberOf: numberOf, byNumber: byNumber, byId: byId,
   video: video, toast: toast, deviceId: deviceId, ALL: ALL, FAV: FAV,
   dl: function(){ if (!bulkRunning) return ""; var p = bulkPos(bulkRunning), len = bulkLen(bulkRunning); return Math.min(p.next + 1, len) + " من " + len; }
 };

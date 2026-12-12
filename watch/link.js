@@ -135,7 +135,7 @@
     T.onKey({key: m[0], keyCode: m[1], target: document.activeElement || document.body, preventDefault: function(){}});
   }
   function findChannel(a){
-    var s = T.state(), c = a.n ? s.channels[a.n - 1] : null;
+    var s = T.state(), c = a.n ? (T.byNumber ? T.byNumber(a.n) : s.channels[a.n - 1]) : null;
     if (a.name && (!c || c.name !== a.name)){ // الترقيم قد يتغيّر بعد التنزيل: الاسم أوثق
       var hit = null;
       for (var i = 0; i < s.channels.length; i++){
