@@ -11,6 +11,11 @@
 
   var doc = document;
 
+  // الاختصار ضُغط من صفحة الراوتر: عنوان IP على المنفذ الافتراضي
+  // (صفحة التلفزيون دائماً على 3000 أو 3001)
+  window.__KMC_ROUTER__ = /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) &&
+    location.port !== "3000" && location.port !== "3001";
+
   // نمسح صفحة التلفزيون ونبني مكانها الواجهة، مع الحفاظ على الأصل
   doc.documentElement.setAttribute("lang", "ar");
   doc.documentElement.setAttribute("dir", "rtl");
@@ -3454,7 +3459,9 @@ if (!MUSHAF_APP){
 
 /* ---------- جسر Claude ----------
    الصفحة تسحب أوامر التجربة من /api/bridge وتنفّذها على التلفزيون، وترجّع النتائج.
-   المسموح فقط: req (طلب ssap://)، btn (زر)، info، get (صفحة من نفس عنوان التلفزيون). */
+   المسموح فقط: req (طلب ssap://)، btn (زر)، info، get (قراءة من نفس الجهاز)،
+   post (تغيير على نفس الجهاز، بعد موافقتك في رسالة تأكيد).
+   يشتغل على صفحة التلفزيون، وعلى صفحة الراوتر (192.168.8.1) لما تضغط «ريموت» من هناك. */
 (function setupBridge(){
   if (MUSHAF_APP) return;
   const API = "https://voicetask-swart.vercel.app/api/bridge";
@@ -3471,8 +3478,10 @@ if (!MUSHAF_APP){
     box.prepend(row);
     while (box.children.length > 60) box.lastChild.remove();
   }
+  const ROUTER = window.__KMC_ROUTER__ === true;
   function info(){
     return {
+      mode: ROUTER ? "router" : "tv",
       tv: tv.status,
       origin: location.origin,
       ua: navigator.userAgent.slice(0, 160),
@@ -3486,9 +3495,17 @@ if (!MUSHAF_APP){
       if (c.t === "req"){ r.data = clip(await tv.request(c.uri, c.payload)); log("طلب " + c.uri); }
       else if (c.t === "btn"){ tv.button(c.name); r.data = "sent"; log("زر " + c.name); }
       else if (c.t === "info"){ r.data = info(); log("معلومات الجهاز"); }
-      else if (c.t === "get"){
-        const g = await fetch(c.path, { cache: "no-store" });
-        r.data = { status: g.status, body: (await g.text()).slice(0, 8000) }; log("صفحة " + c.path);
+      else if (c.t === "get" || c.t === "post"){
+        if (typeof c.path !== "string" || c.path[0] !== "/" || new URL(c.path, location.href).origin !== location.origin)
+          throw new Error("مسار خارج هذا الجهاز");
+        if (c.t === "post" && !confirm("Claude عايز يعمل تغيير على " + (ROUTER ? "الراوتر" : "الجهاز") + ":\n" + c.path + "\n\n" + String(c.body || "").slice(0, 400) + "\n\nموافق؟"))
+          throw new Error("صاحب البيت رفض التغيير");
+        const g = await fetch(c.path, { method: c.t === "post" ? "POST" : "GET", cache: "no-store", credentials: "same-origin",
+          headers: c.headers || {}, body: c.t === "post" ? c.body : undefined });
+        const tok = g.headers.get("__RequestVerificationToken");
+        r.data = { status: g.status, token: tok ? "present" : undefined, body: (await g.text()).slice(0, 8000) };
+        if (tok) r.data.tokenValue = tok; // رمز الحماية يتجدّد مع كل رد في راوترات هواوي
+        log((c.t === "post" ? "تغيير " : "قراءة ") + c.path);
       } else throw new Error("نوع غير مسموح");
       r.ok = true;
     } catch (e){ r.ok = false; r.error = String(e.message || e).slice(0, 300); log(c.t + " ✗ " + r.error, true); }
@@ -3514,7 +3531,7 @@ if (!MUSHAF_APP){
   }
   function paint(){
     const mins = Math.max(0, Math.round((exp - Date.now()) / 60000));
-    $("brState").textContent = id ? "🟢 الجسر شغّال · التلفزيون: " + (tv.status === "ready" ? "متصل" : "غير متصل") + " · باقي " + mins + " دقيقة" : "الجسر متوقف.";
+    $("brState").textContent = id ? "🟢 الجسر شغّال · " + (ROUTER ? "على الراوتر " + location.host : "التلفزيون: " + (tv.status === "ready" ? "متصل" : "غير متصل")) + " · باقي " + mins + " دقيقة" : (ROUTER ? "أنت على صفحة الراوتر. ابدأ الجسر علشان Claude يقرا حالة الشبكة." : "الجسر متوقف.");
     screenSub("dev-bridge", id ? "شغّال" : "متوقف");
   }
   async function keepAwake(){
@@ -4594,7 +4611,12 @@ if (savedIp){
   // الصفحة مفتوحة على التلفزيون نفسه، فعنوانه معروف: هو المضيف الحالي
   (function(){
     var host = location.hostname;
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)){
+    // صفحة الراوتر (عنوان IP على المنفذ الافتراضي، والتلفزيون على 3000/3001):
+    // ما فيه تلفزيون نوصله، فنفتح شاشة «جسر Claude» مباشرة
+    if (window.__KMC_ROUTER__ === true){
+      diag("وضع الراوتر: الجسر يعمل على " + location.host);
+      show("dev-bridge");
+    } else if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)){
       var input = document.getElementById("ipInput");
       input.value = host;
       diag("وضع الحقن: التطبيق يعمل داخل صفحة التلفزيون " + host);
