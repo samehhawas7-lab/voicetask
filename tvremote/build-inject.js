@@ -40,6 +40,11 @@ const out = `/* ============================================================
 
   var doc = document;
 
+  // الاختصار ضُغط من صفحة الراوتر: عنوان IP على المنفذ الافتراضي
+  // (صفحة التلفزيون دائماً على 3000 أو 3001)
+  window.__KMC_ROUTER__ = /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(location.hostname) &&
+    location.port !== "3000" && location.port !== "3001";
+
   // نمسح صفحة التلفزيون ونبني مكانها الواجهة، مع الحفاظ على الأصل
   doc.documentElement.setAttribute("lang", "ar");
   doc.documentElement.setAttribute("dir", "rtl");
@@ -66,7 +71,12 @@ ${js}
   // الصفحة مفتوحة على التلفزيون نفسه، فعنوانه معروف: هو المضيف الحالي
   (function(){
     var host = location.hostname;
-    if (/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host)){
+    // صفحة الراوتر (عنوان IP على المنفذ الافتراضي، والتلفزيون على 3000/3001):
+    // ما فيه تلفزيون نوصله، فنفتح شاشة «جسر Claude» مباشرة
+    if (window.__KMC_ROUTER__ === true){
+      diag("وضع الراوتر: الجسر يعمل على " + location.host);
+      show("dev-bridge");
+    } else if (/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host)){
       var input = document.getElementById("ipInput");
       input.value = host;
       diag("وضع الحقن: التطبيق يعمل داخل صفحة التلفزيون " + host);

@@ -16,8 +16,9 @@
 //   GET  ?id=…                               → الحالة وآخر النتائج     (Claude)
 //   GET  ?id=…&cmd={json}                    → {seq} نفس op:"cmd"      (Claude)
 //
-// الأوامر المسموحة فقط: req (طلب ssap:// للتلفزيون)، btn (زر)، info، get (صفحة
-// من نفس عنوان التلفزيون). الجوال يرفض أي نوع غيرها.
+// الأوامر المسموحة فقط: req (طلب ssap:// للتلفزيون)، btn (زر)، info، get (قراءة
+// صفحة من نفس الجهاز المفتوح عليه الجسر: التلفزيون أو الراوتر)، post (تغيير على
+// نفس الجهاز — لا يُنفّذ إلا بعد موافقة صاحب البيت على الجوال). الجوال يرفض غيرها.
 // ============================================================
 "use strict";
 const https = require("https");
@@ -27,7 +28,9 @@ const TTL_MS = 60 * 60 * 1000;
 const MAX_CMDS = 200;
 const MAX_RESULTS = 60;
 const MAX_BODY = 512 * 1024;
-const TYPES = ["req", "btn", "info", "get"];
+const TYPES = ["req", "btn", "info", "get", "post"];
+// الرؤوس المسموح إرسالها مع get/post (رمز الحماية في راوترات هواوي ونوع المحتوى)
+const HEADERS = ["__RequestVerificationToken", "Content-Type"];
 
 function supabase(method, pathAndQuery, bodyObj, prefer) {
   const url = new URL(`${process.env.SUPABASE_URL}/rest/v1/${pathAndQuery}`);
@@ -86,9 +89,23 @@ function cleanCmd(c) {
     if (typeof c.name !== "string" || !/^[A-Z0-9_]{1,24}$/.test(c.name)) return null;
     return { t: "btn", name: c.name };
   }
-  if (c.t === "get") {
-    if (typeof c.path !== "string" || !/^\/[\w./?=&%-]{0,200}$/.test(c.path)) return null;
-    return { t: "get", path: c.path };
+  if (c.t === "get" || c.t === "post") {
+    // مسار على نفس الجهاز فقط: يبدأ بـ / واحدة (// تعني موقعاً آخر)
+    if (typeof c.path !== "string" || !/^\/(?!\/)[\w./?=&%:-]{0,200}$/.test(c.path) || c.path.indexOf("\\") >= 0) return null;
+    const out = { t: c.t, path: c.path };
+    if (c.headers && typeof c.headers === "object") {
+      const h = {};
+      for (const k of Object.keys(c.headers)) {
+        if (HEADERS.indexOf(k) < 0 || typeof c.headers[k] !== "string" || c.headers[k].length > 200) return null;
+        h[k] = c.headers[k];
+      }
+      out.headers = h;
+    }
+    if (c.t === "post") {
+      if (typeof c.body !== "string" || c.body.length > 4000) return null;
+      out.body = c.body;
+    }
+    return out;
   }
   return { t: "info" };
 }
