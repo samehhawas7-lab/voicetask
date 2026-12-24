@@ -89,9 +89,12 @@ const reciters = islam.RECITERS.map((r) => ({
   key: r.key, name: r.name, note: r.note, teacher: !!r.teacher, urls: r.urls }));
 const credits = Object.values(islam.SOURCES).map((s) => ({ label: s.label, credit: s.credit }));
 
+const hasQcf = !!(qcfDir &&
+  fs.existsSync(path.join(qcfDir, "mushaf-pages.json")) &&
+  fs.existsSync(path.join(qcfDir, "fonts")));
 const stamp = crypto.createHash("sha256").update(html).digest("hex").slice(0, 10);
 const inject =
-  '<script>window.__APP__="mushaf";window.__STANDALONE__=1;' +
+  '<script>window.__APP__="mushaf";window.__STANDALONE__=1;window.__QCF__=' + (hasQcf ? 1 : 0) + ";" +
   "window.__BUILD__=" + JSON.stringify(stamp) + ";" +
   "window.__RECITERS__=" + JSON.stringify(reciters) + ";" +
   "window.__CREDITS__=" + JSON.stringify(credits) + ";</script>\n" +

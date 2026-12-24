@@ -3134,7 +3134,7 @@ function wakeTv(btn){
   let tajweed = (() => {
     const v = store.get("tajweed");
     if (v !== null && v !== undefined && v !== "") return Math.max(0, Math.min(3, Number(v) || 0));
-    return NOSRV ? 3 : 0;      // المستقلّ يفتح مصوَّراً إن حضرت أصولُه
+    return (NOSRV && window.__QCF__) ? 3 : 0;   // المستقلّ يفتح مصوَّراً إن حضرت أصولُه
   })();
   let qcf = null;              // فهرس صفحات المصوَّر — يُجلب عند أوّل حاجة
   let qcfMissing = false;
@@ -5614,7 +5614,7 @@ if (hostIp){
   store.set("webos_ip", hostIp);
   diag("الصفحة من التلفزيون نفسه: " + hostIp);
 }
-if (savedIp){
+if (savedIp && $("ipInput")){
   $("ipInput").value = savedIp;
   if (store.get("webos_key_" + savedIp) || hostIp) tv.connect(savedIp);
 }
