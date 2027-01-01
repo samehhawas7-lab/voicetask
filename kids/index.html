@@ -255,12 +255,7 @@
     var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
     dbgln("clip "+blob.size+"b");
     if(blob.size<1200){
-      // سكوت: في المحادثة نفضل نسمع من غير ما نبعت، ونوقف لوحدنا بعد سكوت طويل
-      if(convo){
-        emptyCount++;
-        if(emptyCount>=5){ convo=false; nextListen=false; setStatus("لو عايز تكمّل دوس عليّا 🙂"); setRobot("idle"); return; }
-        setStatus("قوللي، أنا سامعك 👂"); setRobot("idle"); relisten(700); return;
-      }
+      if(convo){ noHeard(); return; }
       nextListen=false; setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); setRobot("idle"); return;
     }
     busy=true; setRobot("think"); setStatus("بفكّر... 🤔");
@@ -283,12 +278,7 @@
       if(!j){ convo=false; setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
 
       if(!heardTxt){
-        // بندق ما سمعش كلام واضح: ما نعيدش الترحيب كل مرة، بس نسمع تاني بهدوء
-        if(convo){
-          emptyCount++;
-          if(emptyCount>=4){ convo=false; nextListen=false; setRobot("idle"); say("لو عايز تكمّل دوس عليّا 🙂"); setStatus("دوس عليّا وكلّمني"); return; }
-          setRobot("idle"); setStatus("قوللي يا محمد، أنا سامعك 👂"); relisten(800); return;
-        }
+        if(convo){ noHeard(); return; }
         setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return;
       }
 
@@ -316,7 +306,7 @@
   function greet(){
     busy=true; setRobot("think"); setStatus("لحظة... 🤖"); dbgln("greet");
     fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({history:[]})})
+      body:JSON.stringify({history:[], greet:true})})
     .then(function(r){return r.json();})
     .then(function(j){
       busy=false;
@@ -328,6 +318,29 @@
       } else { startRec(); }
     })
     .catch(function(){ busy=false; if(convo) startRec(); });
+  }
+  // لو بندق ما سمعش محمد: يكمّل الدرس بنفسه (مش يعيد الترحيب)، ويوقف بلطف بعد كذا مرة
+  function noHeard(){
+    if(!convo){ setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return; }
+    emptyCount++;
+    if(emptyCount>=3){ convo=false; nextListen=false; setRobot("idle"); say("لو عايز تكمّل دوس عليّا 🙂"); setStatus("دوس عليّا وكلّمني"); return; }
+    nudge();
+  }
+  function nudge(){
+    busy=true; setRobot("think"); setStatus("بفكّر... 🤔"); dbgln("nudge "+emptyCount);
+    fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({history:history.slice(-8), nudge:true})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      busy=false;
+      if(j && j.reply){
+        history.push({role:"assistant",content:j.reply});
+        if(j.num!=null) showBelly(j.num);
+        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
+      } else { relisten(900); }
+    })
+    .catch(function(){ busy=false; relisten(900); });
   }
   function speakUrl(url, txt){
     setRobot("talk");
@@ -384,7 +397,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v12 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v13 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
