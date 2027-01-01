@@ -161,6 +161,7 @@
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
   var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
   var convo=false, nextListen=false, emptyCount=0, greeted=false; // محادثة مستمرة: دوسة تفتح ودوسة توقف
+  var actx=null, boostGain=null; // مضخّم صوت عشان صوت عالي
 
   function setRobot(mode){
     robot.setAttribute("class","robot"+(mode&&mode!=="idle"?(" "+mode):""));
@@ -173,6 +174,16 @@
   function esc(s){return String(s==null?"":s).replace(/[&<>]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;"})[c];});}
   function setStatus(t){status.textContent=t||"";}
   function dbgln(t){ try{ if(dbg) dbg.textContent="• "+t; }catch(e){} }
+  // مضخّم صوت: نعدّي صوت بندق على GainNode عشان يطلع عالي فوق حد الجهاز
+  function setupBoost(){
+    try{
+      if(actx) return;
+      actx=new (window.AudioContext||window.webkitAudioContext)();
+      var srcNode=actx.createMediaElementSource(player);
+      boostGain=actx.createGain(); boostGain.gain.value=3.0;
+      srcNode.connect(boostGain); boostGain.connect(actx.destination);
+    }catch(e){ dbgln("boost off "+(e&&e.message||"")); }
+  }
 
   // شاشة البطن: الرقم بالعربي + عدده تفاحات
   function toAr(n){var m={"0":"٠","1":"١","2":"٢","3":"٣","4":"٤","5":"٥","6":"٦","7":"٧","8":"٨","9":"٩"};
@@ -356,6 +367,7 @@
     try{ player.pause(); }catch(_){}
     try{ player.src=url; player.currentTime=0; }catch(_){}
     player.muted=false; player.volume=1;
+    try{ if(actx&&actx.resume) actx.resume(); }catch(_){}
     player.onplaying=function(){ dbgln("spk ok"); };
     player.onended=function(){ player.onended=null; player.onerror=null; setRobot("idle"); afterSpeak(); };
     player.onerror=function(){ player.onended=null; player.onerror=null; dbgln("spk err→tts"); speakTTS(txt); };
@@ -404,9 +416,9 @@
   appEl.addEventListener("click", toggleRec);
   document.addEventListener("keydown",function(e){ if(e.repeat) return; if(e.key==="Enter"||e.keyCode===13){ toggleRec(); } });
 
-  document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
+  document.addEventListener("pointerdown",function once(){ setupBoost(); try{if(actx&&actx.resume)actx.resume();}catch(e){} try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v16 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v17 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
