@@ -40,17 +40,12 @@
   .breathe{transform-origin:center bottom;animation:breathe 3.4s ease-in-out infinite}
   @keyframes breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.01)}}
 
-  /* إيدين ورجلين بيتحركوا زي البشر */
-  .armL,.armR,.legL,.legR{transform-box:fill-box}
-  .armL{transform-origin:top center;animation:swingA 2.4s ease-in-out infinite}
-  .armR{transform-origin:top center;animation:swingB 2.4s ease-in-out infinite}
-  @keyframes swingA{0%,100%{transform:rotate(-11deg)}50%{transform:rotate(13deg)}}
-  @keyframes swingB{0%,100%{transform:rotate(11deg)}50%{transform:rotate(-13deg)}}
-  .legL{animation:stepA 1.25s ease-in-out infinite}
-  .legR{animation:stepB 1.25s ease-in-out infinite}
-  @keyframes stepA{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
-  @keyframes stepB{0%,100%{transform:translateY(-7px)}50%{transform:translateY(0)}}
-  .robot.talk .armL,.robot.talk .armR,.robot.listen .armL,.robot.listen .armR{animation-duration:1s}
+  /* الإيدين والرجلين ثابتين؛ الإيدين بس بتتحرك وهو بيتكلّم زي البشر */
+  .armL,.armR{transform-box:fill-box;transform-origin:top center}
+  .robot.talk .armL{animation:gestL .8s ease-in-out infinite}
+  .robot.talk .armR{animation:gestR .8s ease-in-out infinite}
+  @keyframes gestL{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-17deg)}}
+  @keyframes gestR{0%,100%{transform:rotate(3deg)}50%{transform:rotate(17deg)}}
 
   .halo{position:absolute;width:min(92vw,560px);height:min(92vw,560px);border-radius:50%;
     border:8px solid rgba(255,138,91,.5);z-index:1;animation:halo 1.6s ease-out infinite}
@@ -89,8 +84,22 @@
         <g class="legL"><rect x="78" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="88" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
         <g class="legR"><rect x="122" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="132" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
         <!-- الإيدين -->
-        <g class="armL"><rect x="40" y="165" width="18" height="56" rx="9" fill="var(--arm)"/><circle cx="49" cy="226" r="12" fill="var(--hand)"/></g>
-        <g class="armR"><rect x="162" y="165" width="18" height="56" rx="9" fill="var(--arm)"/><circle cx="171" cy="226" r="12" fill="var(--hand)"/></g>
+        <g class="armL">
+          <rect x="40" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="40" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="41" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="45.6" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="50.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="54.8" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
+        <g class="armR">
+          <rect x="162" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="162" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="161.6" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="166.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="170.8" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="175.4" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
         <!-- الأنتينا -->
         <line x1="110" y1="44" x2="110" y2="18" stroke="#2fb89f" stroke-width="5" stroke-linecap="round"/>
         <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="#3fae6a"/>
@@ -397,7 +406,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v14 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v15 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
