@@ -175,9 +175,9 @@
 
   // ---------- شاشة البطن ----------
   function toAr(n){ return String(n).replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d];}); }
+  function clearBelly(){ bellyNum.textContent=""; while(bellyItems.firstChild) bellyItems.removeChild(bellyItems.firstChild); }
   function showBelly(n){
-    bellyNum.textContent=toAr(n);
-    while(bellyItems.firstChild) bellyItems.removeChild(bellyItems.firstChild);
+    clearBelly(); bellyNum.textContent=toAr(n);
     var cols=[78,94,110,126,142];
     for(var i=0;i<n;i++){
       var t=document.createElementNS("http://www.w3.org/2000/svg","text");
@@ -212,7 +212,7 @@
   function start(){
     var code=getCode();
     if(!code){ askCode(); return; }
-    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",lock:null,live:false};
+    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",noNum:0,lock:null,live:false};
     function alive(){ if(call!==c) throw fail("cancelled"); }
     setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
     c.timers.push(setTimeout(function(){ if(call===c&&!c.live) end("بندق ما ردّش، دوس وجرّب تاني 🙂","timeout"); },CONNECT_MS));
@@ -276,7 +276,10 @@
 
   function onEvent(c,ev){
     switch(ev.type){
-      case "response.created": c.text=""; break;
+      case "response.created":
+        // الكلام بعد عن العدّ: نفضّي شاشة البطن
+        if(c.text && !lastNumber(c.text)){ if(++c.noNum>=2) clearBelly(); } else c.noNum=0;
+        c.text=""; break;
       case "response.output_audio_transcript.delta":
         c.text+=ev.delta||""; say(c.text); var n=lastNumber(c.text); if(n) showBelly(n); break;
       case "output_audio_buffer.started": setRobot("talk"); break;
@@ -336,7 +339,7 @@
   document.addEventListener("visibilitychange",function(){ if(document.hidden) end("دوس عليّا وكلّمني! 🙂","hidden"); });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  setRobot("idle"); dbgln("ready live v4");
+  setRobot("idle"); dbgln("ready live v5");
 })();
 </script>
 </body>
