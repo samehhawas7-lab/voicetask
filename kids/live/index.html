@@ -322,7 +322,9 @@
       ovTitle.textContent="الميكروفون مش واصل";
       ovMsg.textContent="اقفل أي مكالمة أو تطبيق بيستخدم الميكروفون، واتأكد إن المتصفّح مسموح له بالميكروفون من إعدادات الجهاز. لو فضلت المشكلة، جرّب Safari أو Chrome.";
     }
-    ovWhy.textContent=m;
+    // اسم المتصفّح ونسخته، عشان نعرف المشكلة فين
+    var ua=(navigator.userAgent.match(/(iPhone|iPad|Android)[^;)]*|OS \d+_\d+|(Version|CriOS|GSA|FxiOS|EdgiOS|Chrome|Safari)\/[\d.]+/g)||["?"]).join(" ");
+    ovWhy.textContent=m+" · "+ua+(window.isSecureContext?"":" · insecure")+(navigator.standalone?" · home-screen":"");
   }
 
   ovBtn.addEventListener("click",function(){ ov.hidden=true; start(); });
@@ -334,7 +336,7 @@
   document.addEventListener("visibilitychange",function(){ if(document.hidden) end("دوس عليّا وكلّمني! 🙂","hidden"); });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  setRobot("idle"); dbgln("ready live v2");
+  setRobot("idle"); dbgln("ready live v3");
 })();
 </script>
 </body>
