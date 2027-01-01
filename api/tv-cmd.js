@@ -144,7 +144,7 @@ function cleanCmd(cmd) {
       case "del": args = { n: int(a.n, 1, 50) || 1 }; break;
       // لوحة اللمس: حركة المؤشر مجمّعة
       case "move": { const dx = int(a.dx, -600, 600), dy = int(a.dy, -600, 600); if (dx === null || dy === null || (!dx && !dy)) return null; args = { dx, dy }; break; }
-      case "mute": case "webtv": case "ping": case "enter": case "click": case "pair": case "restart": break;
+      case "mute": case "webtv": case "ping": case "enter": case "click": case "pair": case "restart": case "install": break;
       default: return null;
     }
   }

@@ -1770,6 +1770,7 @@ const bridge = createBridge({
   tvIp: () => tvIp, tvPort: TV_PORT, tvUrl: process.env.TV_URL || "",
   ensureTv, powerOn, log,
   // التحديث عن بُعد: يخرج فيجلب الحارس آخر نسخة ويعيد التشغيل
+  install: process.env.KMC_CHILD ? () => require("./tv-install").install() : null,
   restart: process.env.KMC_CHILD ? () => setTimeout(() => process.exit(0), 5000) : null,
   store: {
     get: () => acSecrets.cloud || {},

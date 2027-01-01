@@ -272,7 +272,7 @@ function createBridge(opts) {
     try { const v = await ask("ssap://audio/getVolume"); m = !!(v.muted || v.mute || (v.volumeStatus && v.volumeStatus.muteStatus)); } catch {}
     return ask("ssap://audio/setMute", { mute: !m });
   }
-  let apps = null, appsAt = 0, appsWhy = "", pairWhy = "";
+  let apps = null, appsAt = 0, appsWhy = "", pairWhy = "", inst = null;
   async function launchPoints() {
     if (apps && Date.now() - appsAt < 600000) return apps;
     const r = await ask("ssap://com.webos.applicationManager/listLaunchPoints");
@@ -325,6 +325,15 @@ function createBridge(opts) {
       }
       case "close": return ask("ssap://system.launcher/close", { id: a.id });
       case "pair": return repair();
+      case "install": {
+        // تثبيت تطبيق «تلفزيون» — النتيجة تظهر في الحالة (inst)
+        if (!opts.install) throw new Error("التثبيت غير متاح على هذا الجهاز");
+        if (inst && inst.s === "run") return;
+        inst = { s: "run" };
+        opts.install().then((r) => { inst = { s: r.ok ? "ok" : "fail", out: r.out }; apps = null; log("cloud bridge: install " + inst.s + " " + r.out); })
+          .catch((e) => { inst = { s: "fail", out: e.message }; });
+        return;
+      }
       case "restart":
         if (!opts.restart) throw new Error("التحديث عن بُعد غير متاح على هذا الجهاز");
         return void opts.restart();
@@ -356,7 +365,7 @@ function createBridge(opts) {
   }
 
   async function buildState() {
-    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined };
+    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined, inst: inst || undefined };
     if (ready) {
       try { const f = await ask("ssap://com.webos.applicationManager/getForegroundAppInfo", null, 3000); st.app = f.appId || ""; } catch {}
       try { const v = await ask("ssap://audio/getVolume", null, 3000); st.vol = v.volume != null ? v.volume : (v.volumeStatus && v.volumeStatus.volume); st.mu = !!(v.muted || v.mute); } catch {}
@@ -400,7 +409,7 @@ function createBridge(opts) {
       for (const cmd of j.cmds || []) {
         if (seen.has(cmd.id) || j.now - cmd.t > 10000) continue;   // الأقدم من 10 ثوانٍ يُتجاهل
         seen.set(cmd.id, Date.now());
-        if ((cmd.c === "pair" || cmd.c === "restart") && !polled) { done.push(cmd.id); continue; }   // بقيّةٌ من قبل إعادة التشغيل: لا يُعاد تنفيذها
+        if ((cmd.c === "pair" || cmd.c === "restart" || cmd.c === "install") && !polled) { done.push(cmd.id); continue; }   // بقيّةٌ من قبل إعادة التشغيل: لا يُعاد تنفيذها
         try { await run(cmd); log("cloud bridge: " + cmd.c + " ok"); }
         catch (e) { fail = [cmd.id, e.message]; log("cloud bridge: " + cmd.c + " failed: " + e.message); }
         done.push(cmd.id);
