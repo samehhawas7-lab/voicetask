@@ -140,7 +140,7 @@ module.exports = async function(req,res){
         var ar=await fetch("https://api.anthropic.com/v1/messages",{
           method:"POST",
           headers:{"x-api-key":ANTHROPIC,"anthropic-version":"2023-06-01","content-type":"application/json"},
-          body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:90, system:SYSTEM,
+          body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:200, thinking:{type:"disabled"}, system:SYSTEM,
             messages: buildClaudeMsgs(history, userTurn) })
         });
         if(ar.ok){
