@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { ref: 72bc0d77de617acdd1fcb689f411e218e4a436c0, path: mushaf-ios/pages }
+        with: { ref: 6184e101c86314aada8cf2da0fefe14b02da4ab9, path: mushaf-ios/pages }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npm run build
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { ref: 72bc0d77de617acdd1fcb689f411e218e4a436c0, path: mushaf-ios/pages }
+        with: { ref: 6184e101c86314aada8cf2da0fefe14b02da4ab9, path: mushaf-ios/pages }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npm run build
