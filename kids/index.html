@@ -176,8 +176,8 @@
   // ---------- شاشة البطن ----------
   function toAr(n){ return String(n).replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d];}); }
   function clearBelly(){ bellyNum.textContent=""; while(bellyItems.firstChild) bellyItems.removeChild(bellyItems.firstChild); }
-  function showBelly(n){
-    clearBelly(); bellyNum.textContent=toAr(n);
+  function showBelly(n,hidden){
+    clearBelly(); bellyNum.textContent=hidden?"؟":toAr(n);
     var cols=[78,94,110,126,142];
     for(var i=0;i<n;i++){
       var t=document.createElementNS("http://www.w3.org/2000/svg","text");
@@ -212,7 +212,7 @@
   function start(){
     var code=getCode();
     if(!code){ askCode(); return; }
-    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",noNum:0,lock:null,live:false};
+    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",noNum:0,quiz:0,lock:null,live:false};
     function alive(){ if(call!==c) throw fail("cancelled"); }
     setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
     c.timers.push(setTimeout(function(){ if(call===c&&!c.live) end("بندق ما ردّش، دوس وجرّب تاني 🙂","timeout"); },CONNECT_MS));
@@ -278,10 +278,17 @@
     switch(ev.type){
       case "response.created":
         // الكلام بعد عن العدّ: نفضّي شاشة البطن
-        if(c.text && !lastNumber(c.text)){ if(++c.noNum>=2) clearBelly(); } else c.noNum=0;
+        // (ولو سأله «دول كام؟» نسيب التفاح وقت أطول لحد ما يجاوب)
+        if(c.text){
+          if(lastNumber(c.text)) c.noNum=0;
+          else if(++c.noNum>=(c.quiz?6:2)){ clearBelly(); c.quiz=0; }
+        }
         c.text=""; break;
       case "response.output_audio_transcript.delta":
-        c.text+=ev.delta||""; say(c.text); var n=lastNumber(c.text); if(n) showBelly(n); break;
+        c.text+=ev.delta||""; say(c.text); var n=lastNumber(c.text);
+        // في السؤال: الرقم يتكشف بس لما بندق يقول العدد الصح
+        if(n && (!c.quiz || n===c.quiz)){ c.quiz=0; showBelly(n); }
+        break;
       case "output_audio_buffer.started": setRobot("talk"); break;
       case "output_audio_buffer.stopped":
         if(c.ending){ end("لو عايز تكمّل دوس عليّا 🙂","ended"); break; }
@@ -295,10 +302,27 @@
         c.idle++; dbgln("idle "+c.idle); if(c.idle>=MAX_IDLE) c.ending=true; break;
       case "response.done":
         var r=ev.response||{};
-        if(r.status==="failed"){ var er=(r.status_details&&r.status_details.error)||{}; end("بندق تعبان شوية، جرّب كمان شوية 💛","failed "+(er.code||er.type||"")); }
+        if(r.status==="failed"){ var er=(r.status_details&&r.status_details.error)||{}; end("بندق تعبان شوية، جرّب كمان شوية 💛","failed "+(er.code||er.type||"")); break; }
+        if(r.status==="completed") runTools(c,r.output||[]);
         break;
       case "error": dbgln("err "+((ev.error&&(ev.error.code||ev.error.message))||"")); break;
     }
+  }
+
+  // بندق طلب يعرض تفاح على بطنه
+  function runTools(c,items){
+    var calls=items.filter(function(i){ return i.type==="function_call"; });
+    if(!calls.length) return;
+    calls.forEach(function(i){
+      var a={}, ok=false; try{ a=JSON.parse(i.arguments)||{}; }catch(e){}
+      if(i.name==="show_apples" && a.count>=1 && a.count<=10 && a.count%1===0){
+        ok=true; c.noNum=0; c.quiz=a.hide_number?a.count:0; showBelly(a.count,a.hide_number);
+      }
+      c.dc.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:i.call_id,
+        output:ok?"shown":"error: count must be 1 to 10"}}));
+    });
+    // لو لسه ما اتكلّمش في نفس الدور، خلّيه يكمّل ويسأل
+    if(!items.some(function(i){ return i.type==="message"; })) c.dc.send(JSON.stringify({type:"response.create"}));
   }
 
   function end(msg,why){
@@ -339,7 +363,7 @@
   document.addEventListener("visibilitychange",function(){ if(document.hidden) end("دوس عليّا وكلّمني! 🙂","hidden"); });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  setRobot("idle"); dbgln("ready live v5");
+  setRobot("idle"); dbgln("ready live v6");
 })();
 </script>
 </body>
