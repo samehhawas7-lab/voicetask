@@ -46,6 +46,14 @@ function install(timeout) {
 
 if (require.main === module && process.argv[2] === "--run") {
   const cli = process.argv[3], target = path.join(path.dirname(path.dirname(fs.realpathSync(cli))), "lib", "install.js");
+  // الأداة قديمة وNode على التابلت حديث حُذفت منه دوال util القديمة (isDate وأخواتها): نعيدها لهذه العملية وحدها
+  const util = require("util"), is = (t) => (v) => typeof v === t;
+  const old = { isArray: Array.isArray, isBuffer: Buffer.isBuffer, isDate: util.types.isDate, isRegExp: util.types.isRegExp,
+    isError: (v) => v instanceof Error, isString: is("string"), isNumber: is("number"), isBoolean: is("boolean"),
+    isSymbol: is("symbol"), isFunction: is("function"), isUndefined: is("undefined"), isNull: (v) => v === null,
+    isNullOrUndefined: (v) => v == null, isObject: (v) => v !== null && typeof v === "object",
+    isPrimitive: (v) => v === null || (typeof v !== "object" && typeof v !== "function"), _extend: Object.assign, log: console.log };
+  for (const k of Object.keys(old)) if (!Object.prototype.hasOwnProperty.call(util, k)) util[k] = old[k];
   const Module = require("module"), load = Module._extensions[".js"];
   Module._extensions[".js"] = function (m, f) {
     if (f !== target) return load(m, f);
