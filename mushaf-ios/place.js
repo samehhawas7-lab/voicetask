@@ -1,7 +1,7 @@
 // نسخة الآيفون: الموضع من الجهاز نفسه، وطريقة الحساب تُختار. لا يخرج الموضع من الجهاز.
 var MushafPlace = (function () {
   "use strict";
-  var RIYADH = { lat: 24.7136, lon: 46.6753 }, KEY = "ios_place", MKEY = "ios_method";
+  var KEY = "ios_place", MKEY = "ios_method";
   var METHODS = { ummAlQura: "أمّ القرى", egypt: "الهيئة المصرية", mwl: "رابطة العالم الإسلامي", karachi: "كراتشي" };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -15,6 +15,14 @@ var MushafPlace = (function () {
     return "mwl";
   }
   function method() { var m = get(MKEY); return METHODS[m] ? m : zoneMethod(); }
+  // بلا موضعٍ لا يُعرض وقتٌ ولا اتجاه: الخطأ هنا أسوأ من الفراغ
+  function ready() {
+    first(); if (saved) return true;
+    var t = { tNextName: "المواقيت", tNextIn: "—", tList: "", tPlace: "", qibDeg: "—", qibWord: "" };
+    for (var k in t) { var x = document.getElementById(k); if (x) x.textContent = t[k]; }
+    var q = document.getElementById("qibStart"); if (q) q.hidden = true;
+    return false;
+  }
   function repaint() { try { window.__islamTimes(); } catch (e) {} try { window.__islamQibla(); } catch (e) {} paint(); }
   function locate() {
     asked = true;
@@ -29,7 +37,7 @@ var MushafPlace = (function () {
   function first() { if (!saved && !asked) locate(); else paint(); } // أول فتحٍ للمواقيت أو القبلة
   function paint() {
     var boxes = document.querySelectorAll(".ios-place"), i;
-    for (i = 0; i < boxes.length; i++) boxes[i].textContent = msg || (saved ? "" : "المعروض الآن لمدينة الرياض حتى تحدّد موضعك.");
+    for (i = 0; i < boxes.length; i++) boxes[i].textContent = msg || (saved ? "" : "حدّد موضعك لتظهر المواقيت والقبلة الصحيحة.");
     var sel = document.getElementById("iosMethod"); if (sel) sel.value = method();
   }
   function card(screen) {
@@ -45,5 +53,5 @@ var MushafPlace = (function () {
     document.getElementById(screen).appendChild(c);
   }
   document.addEventListener("DOMContentLoaded", function () { card("islam-times"); card("islam-qibla"); paint(); });
-  return { get lat() { return (saved || RIYADH).lat; }, get lon() { return (saved || RIYADH).lon; }, get tz() { return -new Date().getTimezoneOffset() / 60; }, method: method, first: first };
+  return { get lat() { return saved.lat; }, get lon() { return saved.lon; }, get tz() { return -new Date().getTimezoneOffset() / 60; }, method: method, ready: ready };
 })();

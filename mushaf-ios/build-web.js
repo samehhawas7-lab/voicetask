@@ -28,8 +28,8 @@ swap('<script>if("serviceWorker" in navigator)addEventListener("load",function()
 html = html.replace(/const PLACE = \{[^}]*\};/, () => "const PLACE = MushafPlace;");
 if (!html.includes("const PLACE = MushafPlace;")) throw new Error("لم يُبدَّل الموضع");
 swap("PLACE.lat, PLACE.lon, PLACE.tz, { hanafi })", "PLACE.lat, PLACE.lon, PLACE.tz, { hanafi, method: PLACE.method() })");
-swap('  window.__islamTimes = () => {\n', '  window.__islamTimes = () => {\n    PLACE.first();\n');
-swap('  window.__islamQibla = () => {\n', '  window.__islamQibla = () => {\n    PLACE.first();\n');
+swap('  window.__islamTimes = () => {\n', '  window.__islamTimes = () => {\n    if (!PLACE.ready()) return;\n');
+swap('  window.__islamQibla = () => {\n', '  window.__islamQibla = () => {\n    if (!PLACE.ready()) return;\n');
 swap("<small>أمّ القرى</small>", "<small>حسب موضعك</small>");
 html = html.replace(/والإذن يُعاد من: إعدادات "\s*\+ "سفاري ← الحركة واتجاه الجهاز\."/, () => 'أغلق التطبيق وافتحه ليُطلب الإذن من جديد."');
 if (html.includes("سفاري ← الحركة")) throw new Error("بقي ذكرُ سفاري في البوصلة");

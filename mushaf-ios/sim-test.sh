@@ -19,9 +19,14 @@ P
   grep -q "setTimeout(async" /tmp/p.app/public/index.html || { echo "no probe"; exit 1; }
   xcrun simctl terminate "$UDID" $ID 2>/dev/null || true
   xcrun simctl install "$UDID" /tmp/p.app; xcrun simctl privacy "$UDID" grant location $ID || true
-  (xcrun simctl launch --console-pty "$UDID" $ID > "$OUT/$1.log" 2>&1 &) ; sleep 14
-  xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null; grep -a "PROBE" "$OUT/$1.log" || echo "$1: no probe line"
+  (xcrun simctl launch --console-pty "$UDID" $ID > "$OUT/$1.log" 2>&1 &) ; sleep 24
+  xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null
+  sips -Z 900 -s format jpeg -s formatOptions 55 "$OUT/$1.png" --out "/tmp/$1.jpg" >/dev/null
+  python3 -c "
+import base64,sys; d=base64.b64encode(open(sys.argv[2],'rb').read()).decode()
+for k in range(0,len(d),3000): print('@@'+sys.argv[1]+' '+d[k:k+3000])" "$1" "/tmp/$1.jpg"
+  grep -a "PROBE" "$OUT/$1.log" || echo "$1: no probe line"
 }
 probe page 'const g=document.getElementById("qGo");g.value="3";g.onchange();const f=await fetch("data/quran.json").then(r=>r.json());console.log("PROBE ayahs "+f.quran.length+" secure "+isSecureContext+" caches "+(typeof caches)+" geo "+(!!navigator.geolocation)+" orient "+(typeof DeviceOrientationEvent));'
-probe times 'document.querySelector("[data-go=islam-times]").click();setTimeout(()=>console.log("PROBE times "+document.getElementById("tPlace").textContent+" | "+document.getElementById("tList").textContent.replace(/\s+/g," ")+" | "+document.querySelector(".ios-place").textContent),5000);'
-probe qibla 'document.querySelector("[data-go=islam-qibla]").click();setTimeout(()=>console.log("PROBE qibla "+document.getElementById("qibDeg").textContent+" "+document.getElementById("qibWord").textContent+" start "+!document.getElementById("qibStart").hidden),5000);'
+probe times 'document.querySelector("[data-go=islam-times]").click();setTimeout(()=>console.log("PROBE times "+document.getElementById("tPlace").textContent+" | "+document.getElementById("tList").textContent.replace(/\s+/g," ")+" | "+document.querySelector(".ios-place").textContent),15000);'
+probe qibla 'document.querySelector("[data-go=islam-qibla]").click();setTimeout(()=>console.log("PROBE qibla "+document.getElementById("qibDeg").textContent+" "+document.getElementById("qibWord").textContent+" start "+!document.getElementById("qibStart").hidden),15000);'
