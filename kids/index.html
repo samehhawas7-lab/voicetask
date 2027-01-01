@@ -10,136 +10,92 @@
 <title>صاحب محمد</title>
 <style>
   :root{
-    --sky1:#bfe9ff; --sky2:#e9fbe7; --leaf:#3fae6a; --leaf-d:#2b8c52;
     --robot:#cfd8e0; --robot-d:#aab6c2; --eye:#7fe7ff; --eye-glow:#bff6ff;
-    --warm:#ffcf5c; --text:#20343f; --bubble:#ffffff; --accent:#ff8a5b;
+    --warm:#ffcf5c; --accent:#ff8a5b;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   [hidden]{display:none!important}
   html,body{margin:0;height:100%;overflow:hidden;
     font-family:"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,"Segoe UI",Tahoma,sans-serif;
-    color:var(--text);
-    background:
-      radial-gradient(120% 90% at 50% 0%, var(--sky1) 0%, var(--sky2) 55%, #d6f3d0 100%);}
-  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+    color:#20343f;
+    background:radial-gradient(130% 100% at 50% 20%, #bfe9ff 0%, #d9f6ea 55%, #bfe7c8 100%);}
+  /* whole screen is the robot + tap target */
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);cursor:pointer}
 
-  /* hills */
-  .hill{position:fixed;left:-5%;width:110%;border-radius:50%/60px;z-index:0}
-  .hill.h1{bottom:-60px;height:200px;background:var(--leaf)}
-  .hill.h2{bottom:-90px;height:260px;background:var(--leaf-d);opacity:.85}
-  .cloud{position:fixed;background:#fff;border-radius:50px;opacity:.9;filter:blur(.3px);z-index:0}
-
-  /* header */
-  .top{z-index:2;margin-top:10px;text-align:center}
-  .top h1{margin:0;font-size:clamp(20px,5vw,30px);color:#1b4d33;letter-spacing:.5px}
-  .top p{margin:4px 0 0;font-size:clamp(13px,3.4vw,16px);color:#3a6b52;font-weight:600}
-
-  /* robot */
-  .stage{z-index:2;flex:1;display:flex;align-items:center;justify-content:center;width:100%;max-width:520px}
-  .robot{width:min(62vw,320px);max-height:46vh;transition:transform .3s}
+  .stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;width:100%}
+  .robot{width:min(96vw,640px);max-height:80vh;transition:transform .3s;z-index:2}
   .robot.listen{animation:lean 1.2s ease-in-out infinite}
   .robot.think{animation:tilt 1s ease-in-out infinite}
   .robot.talk .mouth{animation:talk .28s ease-in-out infinite}
-  .robot.talk .eye,.robot.listen .eye{filter:drop-shadow(0 0 10px var(--eye-glow))}
+  .robot.talk .eye,.robot.listen .eye{filter:drop-shadow(0 0 14px var(--eye-glow))}
   @keyframes lean{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
   @keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
   @keyframes talk{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
   @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
   .eye{transform-origin:center;animation:blink 4.5s infinite}
   .breathe{transform-origin:center bottom;animation:breathe 3.4s ease-in-out infinite}
-  @keyframes breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.01)}}
+  @keyframes breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.012)}}
 
-  /* ring when listening */
-  .ring{position:absolute;width:min(72vw,380px);height:min(72vw,380px);border-radius:50%;
-    border:6px solid rgba(255,138,91,.0);pointer-events:none}
-  .ring.on{animation:pulse 1.1s ease-out infinite}
-  @keyframes pulse{0%{border-color:rgba(255,138,91,.55);transform:scale(.8);opacity:1}
-    100%{border-color:rgba(255,138,91,0);transform:scale(1.25);opacity:0}}
+  /* idle "tap me" halo */
+  .halo{position:absolute;width:min(92vw,580px);height:min(92vw,580px);border-radius:50%;
+    border:8px solid rgba(255,138,91,.45);z-index:1;animation:halo 1.6s ease-out infinite}
+  .halo.off{display:none}
+  @keyframes halo{0%{transform:scale(.72);opacity:.9}100%{transform:scale(1.15);opacity:0}}
 
-  /* speech bubble */
-  .bubble{z-index:2;min-height:64px;max-width:560px;width:100%;margin:6px auto;
-    background:var(--bubble);border-radius:24px;padding:16px 18px;
-    box-shadow:0 10px 30px rgba(20,60,40,.12);text-align:center;
-    font-size:clamp(18px,4.6vw,26px);font-weight:700;line-height:1.5;color:#223}
-  .bubble .heard{display:block;font-size:.66em;color:#8aa;font-weight:600;margin-bottom:6px}
-  .bubble.empty{color:#9fb7a9;font-weight:600}
+  /* floating speech bubble */
+  .bubble{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    max-width:92%;min-height:20px;background:rgba(255,255,255,.96);border-radius:24px;padding:14px 20px;
+    box-shadow:0 12px 34px rgba(20,60,40,.16);text-align:center;z-index:5;
+    font-size:clamp(20px,5vw,30px);font-weight:800;color:#223;line-height:1.5}
+  .bubble .heard{display:block;font-size:.6em;color:#8aa;font-weight:600;margin-bottom:4px}
+  .bubble.empty{background:rgba(255,255,255,.72);font-weight:700;color:#3a6b52}
 
-  /* talk button */
-  .controls{z-index:2;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:8px}
-  .talkbtn{width:100%;border:none;border-radius:30px;padding:22px;font-size:clamp(20px,5.6vw,28px);
-    font-weight:800;color:#fff;background:linear-gradient(180deg,#ff9e6b,#ff7a45);
-    box-shadow:0 12px 0 #d85f30, 0 18px 30px rgba(216,95,48,.35);
-    transition:transform .08s, box-shadow .08s; touch-action:none}
-  .talkbtn:active,.talkbtn.rec{transform:translateY(8px);box-shadow:0 4px 0 #d85f30,0 8px 16px rgba(216,95,48,.3)}
-  .talkbtn.rec{background:linear-gradient(180deg,#ff6b6b,#e23b3b);box-shadow:0 4px 0 #a82a2a,0 8px 16px rgba(168,42,42,.3)}
-  .talkbtn.busy{filter:grayscale(.3) brightness(.95)}
-  .hint{font-size:14px;color:#3a6b52;font-weight:600;min-height:18px;text-align:center}
+  .status{z-index:5;font-size:clamp(16px,4.4vw,22px);font-weight:800;color:#1b4d33;margin-bottom:2px;min-height:26px;text-align:center}
+  .dbg{z-index:5;font-size:11px;opacity:.5;direction:ltr;min-height:14px;text-align:center}
 
   /* overlay (mic permission / errors) */
-  .overlay{position:fixed;inset:0;z-index:10;background:rgba(20,50,35,.92);color:#fff;
+  .overlay{position:fixed;inset:0;z-index:20;background:rgba(20,50,35,.94);color:#fff;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center}
   .overlay h2{margin:0;font-size:clamp(22px,6vw,30px)}
   .overlay p{margin:0;font-size:clamp(15px,4vw,19px);max-width:460px;line-height:1.7;color:#d9efe2}
   .overlay button{border:none;border-radius:20px;padding:18px 34px;font-size:22px;font-weight:800;
     color:#1b4d33;background:var(--warm);box-shadow:0 8px 0 #d9a93e}
   .overlay .big{font-size:64px}
-  .parent-dot{position:fixed;top:8px;left:8px;width:46px;height:46px;z-index:5;opacity:0}
 </style>
 </head>
 <body>
-<div class="cloud" style="top:8%;right:12%;width:90px;height:30px"></div>
-<div class="cloud" style="top:16%;right:34%;width:60px;height:22px"></div>
-<div class="cloud" style="top:11%;left:16%;width:110px;height:34px"></div>
-<div class="hill h2"></div>
-<div class="hill h1"></div>
-
 <div id="app">
-  <div class="top">
-    <h1 id="title">صاحب محمد 🌿</h1>
-    <p id="subtitle">اضغط على الزر وكلّمني يا بطل!</p>
-  </div>
+  <div class="bubble empty" id="bubble">دوس عليّا وكلّمني! 👋</div>
 
   <div class="stage">
-    <div class="ring" id="ring"></div>
-    <!-- Original friendly robot (inspired by gentle nature-robot vibe) -->
+    <div class="halo" id="halo"></div>
+    <!-- Original friendly robot character (gentle, glowing eyes) -->
     <svg class="robot" id="robot" viewBox="0 0 220 300" aria-hidden="true">
       <g class="breathe">
-        <!-- antenna + leaf -->
         <line x1="110" y1="44" x2="110" y2="18" stroke="#9aa7b3" stroke-width="5" stroke-linecap="round"/>
-        <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="var(--leaf)"/>
+        <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="#3fae6a"/>
         <circle cx="110" cy="16" r="6" fill="var(--warm)"/>
-        <!-- body -->
         <rect x="60" y="150" width="100" height="110" rx="34" fill="var(--robot)" stroke="var(--robot-d)" stroke-width="3"/>
         <circle cx="110" cy="200" r="16" fill="#eef4f8" stroke="var(--robot-d)" stroke-width="3"/>
-        <circle cx="110" cy="200" r="7" fill="var(--leaf)"/>
-        <!-- arms -->
+        <circle cx="110" cy="200" r="7" fill="#3fae6a"/>
         <rect x="36" y="168" width="22" height="64" rx="11" fill="var(--robot-d)"/>
         <rect x="162" y="168" width="22" height="64" rx="11" fill="var(--robot-d)"/>
-        <!-- head -->
         <rect x="52" y="48" width="116" height="104" rx="40" fill="var(--robot)" stroke="var(--robot-d)" stroke-width="3"/>
         <rect x="64" y="64" width="92" height="74" rx="30" fill="#24303a"/>
-        <!-- eyes -->
         <circle class="eye" cx="92" cy="100" r="14" fill="var(--eye)"/>
         <circle class="eye" cx="132" cy="100" r="14" fill="var(--eye)"/>
-        <!-- mouth -->
         <rect class="mouth" x="96" y="122" width="28" height="8" rx="4" fill="var(--eye)" style="transform-origin:110px 126px"/>
-        <!-- cheeks -->
         <circle cx="74" cy="118" r="6" fill="#ff9b9b" opacity=".7"/>
         <circle cx="150" cy="118" r="6" fill="#ff9b9b" opacity=".7"/>
       </g>
     </svg>
   </div>
 
-  <div class="bubble empty" id="bubble">أنا صاحبك الروبوت! دوس الزر وقول لي: مرحبا! 👋</div>
-
-  <div class="controls">
-    <button class="talkbtn" id="talk">🎤 دوس واتكلّم</button>
-    <div class="hint" id="hint"></div>
-    <div class="hint" id="dbg" style="opacity:.55;font-size:12px;direction:ltr"></div>
-  </div>
+  <div class="status" id="status">دوس على صاحبك وكلّمه 👆</div>
+  <div class="dbg" id="dbg"></div>
+  <button id="talk" hidden></button>
 </div>
-
-<div class="parent-dot" id="parentDot"></div>
 
 <div class="overlay" id="micOverlay" hidden>
   <div class="big">🎤</div>
@@ -155,35 +111,34 @@
   "use strict";
   var API = "/api/kids-brain";
   var bubble=document.getElementById("bubble"),
-      hint=document.getElementById("hint"),
-      talk=document.getElementById("talk"),
+      status=document.getElementById("status"),
       dbg=document.getElementById("dbg"),
       robot=document.getElementById("robot"),
-      ring=document.getElementById("ring"),
+      halo=document.getElementById("halo"),
       player=document.getElementById("player"),
-      subtitle=document.getElementById("subtitle"),
+      appEl=document.getElementById("app"),
       ov=document.getElementById("micOverlay"),
       ovTitle=document.getElementById("ovTitle"),
       ovMsg=document.getElementById("ovMsg"),
       ovBtn=document.getElementById("ovBtn");
 
-  var history=[]; // [{role, content}]
+  var REC_MS=5000; // يسجّل كام ثانية ثم يبعت لوحده
+  var history=[];
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
-  var maxTimer=null, rafId=null, audioCtx=null;
+  var maxTimer=null, rafId=null, audioCtx=null, countTimer=null;
 
-  function setRobot(mode){ // idle|listen|think|talk
+  function setRobot(mode){
     robot.className="robot"+(mode&&mode!=="idle"?(" "+mode):"");
-    ring.className="ring"+(mode==="listen"?" on":"");
+    halo.className="halo"+(mode==="idle"?"":" off");
   }
   function say(txt,heard){
     bubble.className="bubble";
     bubble.innerHTML=(heard?('<span class="heard">قلت: '+esc(heard)+'</span>'):'')+esc(txt);
   }
   function esc(s){return String(s==null?"":s).replace(/[&<>]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;"})[c];});}
-  function setHint(t){hint.textContent=t||"";}
+  function setStatus(t){status.textContent=t||"";}
   function dbgln(t){ try{ if(dbg) dbg.textContent="• "+t; }catch(e){} }
 
-  // ---- mic ----
   function getMic(){
     if(stream) return Promise.resolve(stream);
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
@@ -210,19 +165,21 @@
       rec.start();
       recording=true;
       dbgln("recording "+((rec&&rec.mimeType)||"?"));
-      talk.classList.add("rec"); talk.textContent="🔴 بسمعك... دوس لما تخلّص";
-      setRobot("listen"); setHint("اتكلّم يا بطل..."); subtitle.textContent="أنا بسمعك 👂";
+      setRobot("listen");
+      var left=Math.round(REC_MS/1000);
+      setStatus("أنا بسمعك... "+left+" 👂");
+      countTimer=setInterval(function(){ left--; if(left>0) setStatus("أنا بسمعك... "+left+" 👂"); },1000);
       startMeter(s);
-      maxTimer=setTimeout(function(){ stopRec(); }, 10000); // أمان: أقصى ١٠ ثوانٍ
+      // يقف ويبعت لوحده بعد المدة (مضمون حتى لو السكوت التلقائي ما اشتغلش)
+      maxTimer=setTimeout(function(){ stopRec(); }, REC_MS);
     }).catch(function(err){ micProblem(err); });
   }
   function stopRec(){
     if(!recording) return;
     recording=false;
-    talk.classList.remove("rec"); talk.textContent="🎤 دوس واتكلّم";
     try{ rec && rec.state!=="inactive" && rec.stop(); }catch(e){}
   }
-  // يوقف التسجيل لوحده بعد سكوت الطفل (عشان مايحتاجش يمسك الزر)
+  // سكوت تلقائي (لو اشتغل، يبعت أسرع)
   function startMeter(s){
     try{
       audioCtx=new (window.AudioContext||window.webkitAudioContext)();
@@ -236,13 +193,14 @@
         var sum=0; for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
         var rms=Math.sqrt(sum/data.length), now=Date.now();
         if(rms>0.045){ spoke=true; quietSince=0; }
-        else if(spoke){ if(!quietSince) quietSince=now; else if(now-quietSince>1400){ stopRec(); return; } }
+        else if(spoke){ if(!quietSince) quietSince=now; else if(now-quietSince>1200){ stopRec(); return; } }
         rafId=requestAnimationFrame(tick);
       })();
     }catch(e){}
   }
   function cleanupMeter(){
     if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
+    if(countTimer){clearInterval(countTimer);countTimer=null;}
     if(rafId){cancelAnimationFrame(rafId);rafId=null;}
     if(audioCtx){try{audioCtx.close();}catch(e){} audioCtx=null;}
   }
@@ -250,8 +208,8 @@
   function handleClip(){
     var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
     dbgln("clip "+blob.size+"b");
-    if(blob.size<1200){ setHint("ما سمعتش حاجة، جرّب تاني 🙂"); setRobot("idle"); subtitle.textContent="دوس الزر وكلّمني!"; return; }
-    busy=true; talk.classList.add("busy"); setRobot("think"); setHint("بفكّر..."); subtitle.textContent="بفكّر في كلامك 🤔";
+    if(blob.size<1200){ setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); setRobot("idle"); return; }
+    busy=true; setRobot("think"); setStatus("بفكّر... 🤔");
     var fr=new FileReader();
     fr.onload=function(){ sendToBrain(fr.result); };
     fr.readAsDataURL(blob);
@@ -262,29 +220,27 @@
       body:JSON.stringify({audio:dataUrl, history:history.slice(-8)})})
     .then(function(r){return r.json().then(function(j){j.__status=r.status;return j;});})
     .then(function(j){
-      busy=false; talk.classList.remove("busy");
+      busy=false;
       dbgln("srv "+(j.__status||"?")+" heard:"+(j.heard||"-"));
       if(j.__status===503||j.need_key){
-        setRobot("idle"); say("أنا لسه بجهّز صوتي! قول لبابا يوصّل «المفتاح» وأبقى أكلّمك 💛");
-        setHint(""); subtitle.textContent="اضغط الزر وكلّمني!"; return;
+        setRobot("idle"); say("أنا لسه بجهّز صوتي! 💛"); setStatus("دوس وكلّمني"); return;
       }
-      if(!j || (!j.reply && !j.heard)){ setRobot("idle"); setHint("جرّب تاني 🙂"); subtitle.textContent="اضغط الزر وكلّمني!"; return; }
+      if(!j || (!j.reply && !j.heard)){ setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
       if(j.heard) history.push({role:"user",content:j.heard});
       if(j.reply) history.push({role:"assistant",content:j.reply});
       say(j.reply||"...", j.heard);
-      subtitle.textContent="اضغط الزر وكلّمني تاني!";
-      if(j.audio){ speakUrl(j.audio, j.reply); }
-      else { speakTTS(j.reply); }
+      setStatus("دوس عليّا وكلّمني تاني!");
+      if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
     })
     .catch(function(err){
-      busy=false; talk.classList.remove("busy"); setRobot("idle");
+      busy=false; setRobot("idle");
       dbgln("net err "+(err&&err.message||""));
-      setHint("النت مش شغّال؟ جرّب تاني 🙂"); subtitle.textContent="دوس الزر وكلّمني!";
+      setStatus("النت مش شغّال؟ دوس تاني 🙂");
     });
   }
 
   function speakUrl(url, txt){
-    setRobot("talk"); setHint("");
+    setRobot("talk");
     player.src=url;
     player.onended=function(){ setRobot("idle"); };
     var p=player.play();
@@ -299,9 +255,8 @@
     }catch(e){ setRobot("idle"); }
   }
 
-  // ---- mic problems ----
   function micProblem(err){
-    recording=false; talk.classList.remove("rec"); talk.textContent="🎤 دوس واتكلّم"; setRobot("idle");
+    recording=false; setRobot("idle"); cleanupMeter();
     var m=(err&&err.name)||String(err&&err.message||err);
     dbgln("mic FAIL "+m);
     ov.hidden=false;
@@ -310,31 +265,25 @@
       ovMsg.innerHTML="اضغط «اسمح/Allow» لما المتصفّح يسأل.<br>لو رفضت قبل كده: افتح إعدادات المتصفّح واسمح بالميكروفون لهذه الصفحة.";
     } else if(m==="NotFoundError"||m==="no-getusermedia"||m==="NotReadableError"){
       ovTitle.textContent="مفيش ميكروفون هنا";
-      ovMsg.innerHTML="الجهاز ده مش بيدّي ميكروفون للتطبيق.<br>جرّب تفتح الصفحة على <b>التابلت</b> أو <b>الموبايل</b> — هيشتغل ممتاز.";
+      ovMsg.innerHTML="الجهاز ده مش بيدّي ميكروفون للتطبيق.<br>جرّب تفتح الصفحة على <b>التابلت</b> أو <b>الموبايل</b>.";
     } else {
       ovTitle.textContent="في مشكلة بسيطة بالميكروفون";
       ovMsg.textContent="جرّب تاني، ولو استمرت افتح الصفحة على التابلت أو الموبايل.";
     }
     ovBtn.textContent="جرّب تاني";
   }
-  ovBtn.addEventListener("click",function(){
-    ov.hidden=true;
-    getMic().then(function(){ setHint("تمام! اضغط الزر وكلّمني 🎤"); }).catch(function(e){ micProblem(e); });
+  ovBtn.addEventListener("click",function(e){
+    e.stopPropagation(); ov.hidden=true;
+    getMic().then(function(){ setStatus("تمام! دوس عليّا وكلّمني 🎤"); }).catch(function(e){ micProblem(e); });
   });
 
-  // ---- button: one tap to start, it stops by itself (or tap again) ----
+  // الشاشة كلها / الروبوت هو زر الكلام
   function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap"); if(busy){dbgln("busy");return;} if(recording) stopRec(); else startRec(); }
-  talk.addEventListener("click", toggleRec);
-  // keyboard / TV remote OK
-  document.addEventListener("keydown",function(e){
-    if(e.repeat) return;
-    if(e.key==="Enter"||e.keyCode===13){ toggleRec(); }
-  });
+  appEl.addEventListener("click", toggleRec);
+  document.addEventListener("keydown",function(e){ if(e.repeat) return; if(e.key==="Enter"||e.keyCode===13){ toggleRec(); } });
 
-  // warm the audio element on first touch (autoplay policy)
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  setHint("دوس الزر مرة، اتكلّم، وهو هيسمعك لوحده 🙂");
   dbgln("ready MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
