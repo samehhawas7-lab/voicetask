@@ -278,6 +278,14 @@
     <button type="button" id="freeBtn"></button>
   </section>
   <section>
+    <h3>🎵 صوت بندق والموسيقى</h3>
+    <div>صوت بندق من غير مكالمة:</div>
+    <select id="toneSel" aria-label="شخصية الصوت"><option value="kid">طفل صغير</option><option value="soft">هادي وبطيء</option><option value="robot">روبوت</option></select>
+    <select id="voiceSel" aria-label="صوت الجهاز"></select>
+    <button type="button" class="soft" id="voiceTry">▶️ اسمع بندق</button>
+    <button type="button" class="soft" id="sfxBtn"></button>
+  </section>
+  <section>
     <h3>🎤 صوت بابا</h3>
     <div>سجّل بصوتك، وبندق هيشغّله في وقته. التسجيل بيفضل على الجهاز ده بس.</div>
     <div id="clips"></div>
@@ -315,6 +323,7 @@
 <audio id="clip" playsinline></audio>
 
 <script src="/kids/paint.js?v=1"></script>
+<script src="/kids/sounds.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -333,6 +342,8 @@
       codeOv=$("codeOverlay"), codeForm=$("codeForm"), codeInput=$("codeInput"), codeMsg=$("codeMsg"), callBtn=$("callBtn");
 
   var call=null; // المكالمة الحالية، أو null
+  var SND=window.KidsSound;
+  function sfx(name){ return SND?SND.play(name):0; }
 
   function setRobot(mode){
     robot.setAttribute("class","robot"+(mode!=="idle"?(" "+mode):""));
@@ -444,6 +455,7 @@
 
   function start(){
     if(call) return;
+    if(SND) SND.unlock();
     if(!freeOn()&&!getCode()){ askCode(); return; }
     if(timeLeft()<=0){ say("خلصنا لعب النهارده! نكمّل بكرة 💙"); dbgln("day limit"); return; }
     var c=call={pc:null,dc:null,mic:null,gen:0,tries:0,live:false,everLive:false,wait:null,gone:null,silent:null,timers:[],hideAt:0,
@@ -781,18 +793,20 @@
   function pickClip(good){ var l=(good?["ok1","ok2"]:["try"]).map(getClip).filter(Boolean); return l.length?l[Math.floor(Math.random()*l.length)]:null; }
   // بابا يقولها الأول بصوته، وبعدين بندق يكمّل. من غير تسجيل: بندق بس
   function cheer(c,good,text){
-    var src=pickClip(good); if(!src){ nudge(c,text); return; }
-    var d=false, g=c.gen;
-    function mic(on){ if(c.mic&&!c.hideAt) c.mic.getTracks().forEach(function(t){ t.enabled=on; }); } // عشان بندق مايردش على التسجيل
+    var src=pickClip(good), ms=sfx(good?"right":"wrong"), d=false, g=c.gen, t;
+    function mic(on){ if(c.mic&&!c.hideAt) c.mic.getTracks().forEach(function(x){ x.enabled=on; }); } // عشان بندق مايردش على الموسيقى أو التسجيل
+    if(!src){ if(ms){ mic(false); clearTimeout(c.mt); c.mt=setTimeout(function(){ if(call===c&&!c.cheering) mic(true); },ms+150); } nudge(c,text); return; }
     function done(){
       if(d) return; d=true; clearTimeout(t); clip.onended=clip.onerror=null; clip.pause(); c.cheering=false;
       if(call!==c) return; mic(true); setRobot("listen");
       if(c.live&&c.gen===g) nudge(c,text+" بابا لسه قايله «"+(good?"برافو":"جرّب تاني")+"» بصوته، فماتكررهاش، كمّل على طول.");
     }
     c.ask=false; c.cheering=true; if(c.busy) send(c,{type:"response.cancel"}); if(c.talking) send(c,{type:"output_audio_buffer.clear"});
-    var t=setTimeout(done,CLIP_MS+1500);
-    mic(false); setRobot("talk"); clip.onended=clip.onerror=done; clip.src=src;
-    var p=clip.play(); if(p&&p.catch) p.catch(done);
+    mic(false); setRobot("talk"); t=setTimeout(done,ms+CLIP_MS+1500);
+    setTimeout(function(){
+      if(d||call!==c){ return; } clip.onended=clip.onerror=done; clip.src=src;
+      var p=clip.play(); if(p&&p.catch) p.catch(done);
+    },ms);
   }
   function paintClips(){
     paintRows($("clips"),CLIPS); paintRows($("words"),WORD_CLIPS);
@@ -835,7 +849,7 @@
   var PART_ORDER=["nose","eyes","mouth","ears","hair","hand","tummy","leg","foot","face","head","arm"];
   function num(n,f){ return {t:WORD_CLIPS[n-1][2],k:"n"+n,f:f}; }
   function en(p){ return {t:p,l:"en-US",k:"b_"+p}; }
-  function praise(good){ return {t:good?"برافو! شاطر!":"قربت! جرّب تاني.",src:pickClip(good)}; }
+  function praise(good){ return {sfx:good?"right":"wrong",t:good?"برافو! شاطر!":"قربت! جرّب تاني.",src:pickClip(good)}; }
   function paintFree(){ $("freeBtn").textContent=localStorage.getItem("kids_free")==="1"?"✅ شغّال — ارجع للمكالمة":broke()?"✅ شغّال لأن الرصيد خلص — شحنت؟ جرّب المكالمة":"شغّله"; }
   $("freeBtn").addEventListener("click",function(){
     var on=freeOn(); localStorage.removeItem("kids_broke"); if(on) localStorage.removeItem("kids_free"); else localStorage.setItem("kids_free","1");
@@ -845,8 +859,25 @@
     c.sp=(c.sp||0)+1; if(c.sr){ var r=c.sr; c.sr=null; r.onend=r.onerror=r.onresult=r.onstart=null; try{ r.abort(); }catch(e){} } clearTimeout(c.ft); clearTimeout(c.pt); clip.onended=clip.onerror=null; clip.pause();
     if(c.free&&SS&&(SS.speaking||SS.pending)) SS.cancel();
   }
+  var TONES={kid:[1.55,.92],soft:[1.15,.75],robot:[.65,.9]}; // طبقة وسرعة
+  function toneKey(){ var k=localStorage.getItem("kids_tone"); return TONES[k]?k:"kid"; }
+  function tone(u){ var t=TONES[toneKey()]; u.pitch=t[0]; u.rate=u.lang.slice(0,2)==="en"?Math.min(t[1],.8):t[1]; }
+  function paintVoice(){
+    var sel=$("voiceSel"), l=SS?SS.getVoices().filter(function(v){ return /^ar/i.test(v.lang); }):[], cur=localStorage.getItem("kids_voice")||""; sel.textContent="";
+    [["",l.length?"صوت الجهاز العادي":"مفيش صوت عربي على الجهاز"]].concat(l.map(function(v){ return [v.voiceURI,v.name+" ("+v.lang+")"]; })).forEach(function(o){ var x=document.createElement("option"); x.value=o[0]; x.textContent=o[1]; sel.appendChild(x); });
+    sel.value=cur; if(sel.selectedIndex<0) sel.value=""; $("toneSel").value=toneKey();
+    $("sfxBtn").textContent=SND&&SND.on()?"🎵 الموسيقى والتصقيف: شغّالة":"🔇 الموسيقى والتصقيف: مقفولة";
+  }
+  if(SS&&SS.addEventListener) SS.addEventListener("voiceschanged",function(){ if(!dadPage.hidden) paintVoice(); });
+  $("toneSel").addEventListener("change",function(){ localStorage.setItem("kids_tone",this.value); });
+  $("voiceSel").addEventListener("change",function(){ localStorage.setItem("kids_voice",this.value); });
+  $("sfxBtn").addEventListener("click",function(){ var on=SND&&SND.on(); localStorage.setItem("kids_sfx",on?"0":"1"); if(on) SND.stop(); else if(SND){ SND.unlock(); setTimeout(function(){ sfx("right"); },120); } paintVoice(); });
+  $("voiceTry").addEventListener("click",function(){
+    if(!SS||call) return; SS.cancel(); if(SND) SND.unlock(); var u=window.__try=new SpeechSynthesisUtterance("أنا بندق! تعالى نلعب سوا."), v; u.lang="ar-EG"; if((v=pickVoice("ar-EG"))) u.voice=v; tone(u); sfx("hi"); SS.speak(u);
+  });
   function pickVoice(lang){
-    var l=SS.getVoices().filter(function(v){ return v.lang.slice(0,2).toLowerCase()===lang.slice(0,2); });
+    var l=SS.getVoices().filter(function(v){ return v.lang.slice(0,2).toLowerCase()===lang.slice(0,2); }), mine=lang.slice(0,2)==="ar"&&localStorage.getItem("kids_voice");
+    if(mine) for(var i=0;i<l.length;i++) if(l[i].voiceURI===mine) return l[i];
     return l.filter(function(v){ return v.lang.replace("_","-")===lang; })[0]||l[0]||null;
   }
   // كلام ورا بعضه: تسجيل بابا لو موجود، وإلا صوت الجهاز
@@ -861,11 +892,15 @@
         if(d||c.sp!==id) return; clip.onended=clip.onerror=null; clearTimeout(c.pt); c.pt=setTimeout(done,1500+p.t.length*170); // لو الجهاز مابينطقش نكمّل
         if(!SS) return;
         var u=c.u=new SpeechSynthesisUtterance(p.t), v; u.lang=p.l||"ar-EG"; if((v=pickVoice(u.lang))) u.voice=v;
-        u.rate=.85; u.pitch=1.3; u.onend=done; SS.speak(u);
+        tone(u); u.onend=done; SS.speak(u);
       }
+      var ms=p.sfx?sfx(p.sfx):0;
+      if(ms) c.pt=setTimeout(function(){ if(c.sp===id) voice(); },p.sfx==="right"?ms*.6:ms); else voice(); // البرافو فوق آخر التصقيف
+      function voice(){
       var src=p.src||(p.k&&getClip(p.k)); if(!src){ speak(); return; }
       c.pt=setTimeout(done,CLIP_MS+1500); clip.onended=done; clip.onerror=speak; clip.src=src;
       var q=clip.play(); if(q&&q.catch) q.catch(speak);
+      }
     })();
   }
   // سؤال: لو سكت نعيده مرتين، وبعدها نستنى
@@ -899,7 +934,7 @@
     // «دول كام؟»: الصفحة هي اللي بتقارن، مش بندق
     if(w==="m"&&q&&q.label==="question"){
       var said=lastNumber(t); if(said===null) c.log.push({w:"e",t:"لسه ماقالش عدد. رد على كلامه، واسأله تاني دول كام بنفس الصورة والعدد و question، من غير ما تقول العدد."});
-      else { c.log.push({w:"e",t:said===q.n?"إجابته صح: "+WORD_CLIPS[q.n-1][2]+".":"إجابته مش صح. قال "+WORD_CLIPS[said-1][2]+"، والصح "+WORD_CLIPS[q.n-1][2]+"."}); remember("e","سأله عن العدد "+q.n+"، قال "+said+(said===q.n?": صح":": لسه")); }
+      else { sfx(said===q.n?"right":"wrong"); c.log.push({w:"e",t:said===q.n?"إجابته صح: "+WORD_CLIPS[q.n-1][2]+".":"إجابته مش صح. قال "+WORD_CLIPS[said-1][2]+"، والصح "+WORD_CLIPS[q.n-1][2]+"."}); remember("e","سأله عن العدد "+q.n+"، قال "+said+(said===q.n?": صح":": لسه")); }
     }
     if(w==="m"||w==="p") remember(w,t);
     var order=localStorage.getItem("kids_order"); if(order){ localStorage.removeItem("kids_order"); c.log.push({w:"p",t:order}); remember("p",order); }
@@ -911,7 +946,7 @@
       var pic=String(j.picture||""); if(!okPicture(pic)) pic="";
       c.log.push({w:"b",t:j.say,pic:pic,n:j.count,label:j.label}); remember("b",j.say);
       if(pic){ c.item=pic; if(j.label==="none") showPicture(j.count,pic); else showBelly(j.count,pic,j.label==="question"); } else clearBelly();
-      setStatus("دوس على بندق لو عايز تقاطعه"); talk(c,[{t:j.say}],function(){ listen(c); });
+      setStatus("دوس على بندق لو عايز تقاطعه"); talk(c,[{sfx:"hi",t:j.say}],function(){ listen(c); });
     }).catch(function(e){
       clearTimeout(tm); if(call!==c||c.sp!==id) return; dbgln("chat "+(e&&e.name||e));
       if(e===401){ end("","bad code"); setCode(""); askCode("الرمز مش مظبوط، اكتبه تاني."); return; }
@@ -948,13 +983,13 @@
   function countUp(n,pic){ var l=[]; for(var i=1;i<=n;i++) l.push(num(i,showBelly.bind(null,i,pic))); return l; }
   function freeNumber(c){
     var food=FOOD[c.n%FOOD.length]; c.item=food[0]; c.food=food[1]; endGame(c); setView("robot"); clearBelly(); c.again=function(){ freeNumber(c); };
-    talk(c,[{t:"بص على بطني!"}].concat(countUp(c.n,c.item)),function(){ c.ft=setTimeout(function(){ freeFeed(c); },900); });
+    talk(c,[{sfx:"hi",t:"بص على بطني!"}].concat(countUp(c.n,c.item)),function(){ c.ft=setTimeout(function(){ freeFeed(c); },900); });
   }
   function freeFeed(c){ startGame(c,c.item,c.n); ask(c,[{t:"أنا جعان! عايز آكل "+c.food+". عايز"},num(c.n)]); }
   function freeFed(c,g,ok,more){
     if(c.bye) return;
     if(ok) talk(c,[praise(true)],function(){ freeQuiz(c); });
-    else if(more) talk(c,[{t:"ده كتير! أنا عايز بس"},num(g.want)],function(){ freeFeed(c); });
+    else if(more) talk(c,[{sfx:"wrong",t:"ده كتير! أنا عايز بس"},num(g.want)],function(){ freeFeed(c); });
     else ask(c,[{t:"لسه جعان! عايز"},num(g.want)]);
   }
   function freeQuiz(c){
@@ -1071,7 +1106,7 @@
     pinInput.inputMode=forgot?"text":"numeric"; pinInput.focus();
   }
   function openDad(){
-    pinOv.hidden=true; pinInput.blur(); dadPage.hidden=false; $("dadSent").textContent=""; $("limitSel").value=String(limitMin()); paintUsed(); paintReps(); paintClips(); paintFree(); paintArts(); $("clipMsg").textContent=""; writeReports();
+    pinOv.hidden=true; pinInput.blur(); dadPage.hidden=false; $("dadSent").textContent=""; $("limitSel").value=String(limitMin()); paintUsed(); paintReps(); paintClips(); paintFree(); paintArts(); paintVoice(); $("clipMsg").textContent=""; writeReports();
     $("stops").textContent=notes().reverse().map(function(n){ return new Date(n.at).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"})+" · "+n.t; }).join("\n")||"مفيش وقفات.";
   }
   function paintUsed(){ var u=today(); $("usedMsg").textContent="لعب النهارده: "+Math.round(u.s/60)+" دقيقة"+(u.x?" (زوّدت "+u.x+")":""); $("moreTime").hidden=!limitMin(); }
@@ -1203,7 +1238,7 @@
 
   function end(msg,why){
     var c=call; if(!c) return;
-    keepSaid(c); flushTurns(c,true); call=null; setDue(c,null); hushFree(c);
+    keepSaid(c); flushTurns(c,true); call=null; setDue(c,null); hushFree(c); if(SND) SND.stop();
     c.timers.forEach(clearTimeout); clearTimeout(c.silent); clearInterval(c.tick); clearTimeout(c.dadT); dadBar.hidden=true;
     endGame(c); mark(null); partName.textContent=""; closeLine(c);
     if(c.mic) c.mic.getTracks().forEach(function(t){ t.onended=null; t.stop(); }); // الميكروفون يقفل فعلاً
@@ -1259,7 +1294,7 @@
     window.history.replaceState(null,"",location.pathname);
   }
 
-  setRobot("idle"); paintLesson(); setBtn(false); dbgln("ready live v15");
+  setRobot("idle"); paintLesson(); setBtn(false); dbgln("ready live v16");
 })();
 </script>
 </body>
