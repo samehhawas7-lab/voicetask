@@ -62,7 +62,7 @@
       dlg.innerHTML = '<form class="dlg" method="dialog" style="text-align:center">' +
         '<h2>اربط جوالك بالتلفزيون</h2>' +
         '<p class="hint">امسح الرمز بكاميرا الآيفون ليفتح الريموت مربوطاً بهذا التلفزيون، من البيت أو من أي مكان.</p>' +
-        '<div id="lkQr" style="width:min(240px,34vh);margin:6px auto 12px;background:#fff;border-radius:10px"></div>' +
+        '<div id="lkQr" style="width:34vh;width:min(240px,34vh);margin:6px auto 12px;background:#fff;border-radius:10px"></div>' +
         '<div style="font:700 26px/1.4 monospace;letter-spacing:2px;direction:ltr" id="lkCode"></div>' +
         '<p class="hint" style="margin-top:8px">أو افتح <b dir="ltr" id="lkSite"></b> واكتب الرمز. الرمز سرّي: من يعرفه يتحكّم بالتلفزيون. يظهر هذا مرة واحدة، ولإظهاره ثانية: ؟ ثم «ربط الجوال».</p>' +
         '<div class="row" style="justify-content:center;gap:10px"><button type="button" class="btn" id="lkNew">رمز جديد (يلغي القديم)</button><button class="btn primary" value="close" id="lkOk">حسناً</button></div>' +
