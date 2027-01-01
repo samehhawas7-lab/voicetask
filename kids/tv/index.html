@@ -11,6 +11,7 @@
   :root{--body:#3a9ef0;--body-d:#2479d6;--head:#5cb4ff;--arm:#ff9a3d;--leg:#9b6cff;--hand:#ffd24d;--foot:#ffd24d;--screen:#0e2230;--num:#8ff0c9;--eye:#aef4ff;--warm:#ffd24d}
   *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
   [hidden]{display:none!important}
+  html,html *{cursor:none!important} html.mouse,html.mouse *{cursor:default!important}
   html,body{margin:0;height:100%;overflow:hidden;color:#20343f;font-family:"Noto Kufi Arabic","Noto Sans Arabic","LG Smart UI",-apple-system,Tahoma,sans-serif;
     background:radial-gradient(130% 100% at 50% 18%,#ffe9a8 0%,#bdeeff 45%,#cdefd6 100%)}
   #app{position:fixed;top:0;left:0;width:100%;height:100%;padding:3vh 3vw;display:flex;align-items:stretch}
@@ -179,10 +180,21 @@
   // ---------- الكروت والتنقّل ----------
   var S={name:"start"}, cards=[], at=0;
   function focus(i,quiet){ if(!cards.length) return; at=Math.max(0,Math.min(cards.length-1,i)); cards.forEach(function(c,k){ c.el.classList.toggle("on",k===at); }); cards[at].el.focus(); if(!quiet&&cards[at].hover) cards[at].hover(); }
-  // حركة مؤشر حقيقية بس: لما الكارت يكبر تحت مؤشر واقف مانغيّرش الاختيار
-  var mx=-1, my=-1;
-  function moved(e){ var m=mx>=0&&(e.clientX!==mx||e.clientY!==my); mx=e.clientX; my=e.clientY; return m; }
-  function row(list,cls){ var d=el("div","cards"); cards=list; list.forEach(function(c,i){ var b=c.el=el("button","card"); b.type="button"; c.draw(b); b.addEventListener("click",function(){ focus(i,true); press(); }); b.addEventListener("mousemove",function(e){ if(moved(e)&&at!==i) focus(i); }); d.appendChild(b); }); return d; }
+  // متصفح التلفزيون بيبعت الأسهم كحركة ماوس صغيرة على خط مستقيم، وOK كضغطة ماوس مكان المؤشر.
+  // فالحركة المستقيمة = سهم، والضغطة = الكارت المختار. والحركة المايلة = مؤشر حقيقي (ريموت بمؤشر أو ماوس)
+  var mx=-1, my=-1, free=0, lastMove=0, lastStep=0;
+  function mouseMode(){ return Date.now()-free<4000; }
+  function step(d){ focus(at+d); }
+  document.addEventListener("mousemove",function(e){
+    var dx=e.clientX-mx, dy=e.clientY-my, first=mx<0, now=Date.now(); if(!first&&!dx&&!dy) return; mx=e.clientX; my=e.clientY; if(first) return;
+    if(dx&&dy&&Math.abs(dx)+Math.abs(dy)>3) free=now;
+    document.documentElement.classList.toggle("mouse",mouseMode());
+    if(mouseMode()){ cards.forEach(function(c,i){ if(at!==i&&c.el.contains(e.target)) focus(i); }); return; }
+    var fresh=now-lastMove>180||now-lastStep>650; lastMove=now; if(!fresh||!cards.length) return; lastStep=now;
+    step(Math.abs(dx)>=Math.abs(dy)?(dx>0?-1:1):(dy<0?-1:1));
+  });
+  document.addEventListener("click",function(e){ if(e.isTrusted&&cards.length&&!mouseMode()&&S.name!=="start"){ e.stopPropagation(); e.preventDefault(); press(); } },true);
+  function row(list,cls){ var d=el("div","cards"); cards=list; list.forEach(function(c,i){ var b=c.el=el("button","card"); b.type="button"; c.draw(b); b.addEventListener("click",function(){ focus(i,true); press(); }); d.appendChild(b); }); return d; }
   function show(name,nodes,cls){ S={name:name}; cards=name==="home"||name==="quiz"||name==="find"?cards:[]; panel.className="right "+(cls||""); panel.textContent=""; nodes.forEach(function(n){ panel.appendChild(n); }); }
 
   function home(greet){
