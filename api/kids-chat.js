@@ -8,7 +8,7 @@ var auth = require("./_kids-auth.js");
 var who = require("./_kids-names.js");
 var SAFETY = require("./_kids-safety.js");
 
-var MODEL = "claude-haiku-5-5"; // أسرع وأرخص رد
+var MODEL = "claude-sonnet-5-6"; // Haiku أرخص، بس في التجربة وعد الطفل يخبّي سر عن مامته وماعرضش صورة السؤال
 var SYSTEM = [
   "إنت روبوت لطيف اسمه «بندق»، صاحب طفل صغير اسمه {child} في مستوى {level}. إنتوا بتدردشوا بالصوت: اللي بتكتبه في say بينطقه الجهاز.",
   "اكتب عربي بلهجة مصرية سهلة وحنونة زي صاحب حقيقي. جملة أو جملتين قصيرين بس، فكرة واحدة في المرة. الحكاية بس ممكن توصل لست جمل قصيرة. من غير إيموجي ولا رموز ولا أقواس في say، لأنها بتتنطق.",
@@ -64,18 +64,19 @@ module.exports = async function(req,res){
   var b=(await readBody(req))||{};
   var turns=(Array.isArray(b.turns)?b.turns:[]).slice(-24).filter(function(t){ return t && typeof t.t==="string" && t.t.trim(); });
   var memory=typeof b.memory==="string"?b.memory.slice(0,6000):"";
-  var V=process.env.VERCEL_ENV==="production"?{}:({h:{},hl:{thinking:{type:"adaptive"},output_config:{format:FORMAT,effort:"low"},max_tokens:2500},s:{model:"claude-sonnet-5-6",thinking:{type:"adaptive"},output_config:{format:FORMAT,effort:"low"},max_tokens:2500}})[b.v]||{}; // TEMP
   try{
     var r=await fetch("https://api.anthropic.com/v1/messages",{
       method:"POST",
       headers:{"x-api-key":KEY,"anthropic-version":"2023-06-01","content-type":"application/json"},
-      body:JSON.stringify(Object.assign({ model:MODEL, max_tokens:700, thinking:{type:"disabled"}, system:who(SYSTEM), output_config:{format:FORMAT}, messages:toMessages(memory,turns) },V))
+      body:JSON.stringify({ model:MODEL, max_tokens:2500, thinking:{type:"adaptive"}, output_config:{format:FORMAT,effort:"low"},
+        system:[{type:"text",text:who(SYSTEM),cache_control:{type:"ephemeral"}}], messages:toMessages(memory,turns) })
     });
     if(!r.ok) return send(502,{error:"claude "+r.status});
     var j=await r.json();
     if(j.stop_reason==="refusal") return send(200,{say:"تعالى نتكلم في حاجة تانية حلوة! تحب نحكي عن الحيوانات؟",picture:"🦁",count:1,label:"none"});
+    var u=j.usage||{}; console.log("kids-chat in "+u.input_tokens+" cached "+u.cache_read_input_tokens+" out "+u.output_tokens); // أرقام بس، من غير كلام
     var o=null; try{ o=JSON.parse((j.content||[]).map(function(c){ return c.type==="text"?c.text:""; }).join("")); }catch(e){}
     if(j.stop_reason!=="end_turn"||!o||typeof o.say!=="string"||!o.say.trim()) return send(502,{error:"claude "+j.stop_reason});
-    return send(200,{say:o.say.trim().slice(0,900),picture:firstEmoji(o.picture),count:Math.min(10,Math.max(1,o.count|0||1)),label:o.label,u:b.v?[j.usage.input_tokens,j.usage.output_tokens]:undefined});
+    return send(200,{say:o.say.trim().slice(0,900),picture:firstEmoji(o.picture),count:Math.min(10,Math.max(1,o.count|0||1)),label:o.label});
   }catch(e){ return send(502,{error:"claude unreachable"}); }
 };
