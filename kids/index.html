@@ -176,15 +176,29 @@
   // ---------- شاشة البطن ----------
   function toAr(n){ return String(n).replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d];}); }
   function clearBelly(){ bellyNum.textContent=""; while(bellyItems.firstChild) bellyItems.removeChild(bellyItems.firstChild); }
-  function showBelly(n,hidden){
+  function put(txt,x,y,size){
+    var t=document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("x",x); t.setAttribute("y",y); t.setAttribute("text-anchor","middle"); t.setAttribute("font-size",size);
+    t.setAttribute("font-weight","900"); t.setAttribute("fill","var(--num)");
+    t.textContent=txt; bellyItems.appendChild(t);
+  }
+  // n حاجات، والرقم أو «؟» فوقيهم
+  function showBelly(n,item,hidden){
     clearBelly(); bellyNum.textContent=hidden?"؟":toAr(n);
-    var cols=[78,94,110,126,142];
-    for(var i=0;i<n;i++){
-      var t=document.createElementNS("http://www.w3.org/2000/svg","text");
-      t.setAttribute("x",cols[i%5]); t.setAttribute("y",i<5?214:230);
-      t.setAttribute("text-anchor","middle"); t.setAttribute("font-size","13");
-      t.textContent="🍎"; bellyItems.appendChild(t);
-    }
+    for(var i=0;i<n;i++) put(item,[78,94,110,126,142][i%5],i<5?214:230,13);
+  }
+  // صور من غير رقم: واحدة تملا الشاشة، أو كذا واحدة في نصها
+  function showPicture(n,item){
+    clearBelly();
+    if(n===1){ put(item,110,223,58); return; }
+    for(var i=0;i<n;i++) put(item,[78,94,110,126,142][i%5],n<=5?208:(i<5?198:220),15);
+  }
+  // إيموجي واحد أو حرف عربي واحد بس، ومن غير أسلحة أو خمور أو سجاير أو أدوية
+  var BLOCKED=/[🔫🔪🗡⚔💣🧨🪓🏹🚬🍺🍻🍷🍸🍹🥂🥃🍾🍶🖕🔞💊💉🩸⚰🪦]/u;
+  function okPicture(p){
+    if(typeof p!=="string"||p.length>16||BLOCKED.test(p)) return false;
+    if(/^[\u0621-\u064A]$/.test(p)) return true;
+    return /^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*(\u200D\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*)*)$/u.test(p);
   }
   var WORDS={};
   [["واحد","واحده","وحده"],["اتنين","اثنين","تفاحتين"],["تلاته","ثلاثه","تلات","ثلاث"],["اربعه","اربع"],["خمسه","خمس"],
@@ -212,7 +226,7 @@
   function start(){
     var code=getCode();
     if(!code){ askCode(); return; }
-    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",noNum:0,quiz:0,lock:null,live:false};
+    var c=call={pc:null,dc:null,mic:null,timers:[],idle:0,ending:false,text:"",noNum:0,quiz:0,item:"🍎",held:false,lock:null,live:false};
     function alive(){ if(call!==c) throw fail("cancelled"); }
     setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
     c.timers.push(setTimeout(function(){ if(call===c&&!c.live) end("بندق ما ردّش، دوس وجرّب تاني 🙂","timeout"); },CONNECT_MS));
@@ -278,16 +292,16 @@
     switch(ev.type){
       case "response.created":
         // الكلام بعد عن العدّ: نفضّي شاشة البطن
-        // (ولو سأله «دول كام؟» نسيب التفاح وقت أطول لحد ما يجاوب)
+        // (ولو سأله «دول كام؟» أو عارض صورة، نسيبها وقت أطول)
         if(c.text){
           if(lastNumber(c.text)) c.noNum=0;
-          else if(++c.noNum>=(c.quiz?6:2)){ clearBelly(); c.quiz=0; }
+          else if(++c.noNum>=(c.quiz||c.held?6:2)){ clearBelly(); c.quiz=0; c.held=false; c.item="🍎"; }
         }
         c.text=""; break;
       case "response.output_audio_transcript.delta":
         c.text+=ev.delta||""; say(c.text); var n=lastNumber(c.text);
         // في السؤال: الرقم يتكشف بس لما بندق يقول العدد الصح
-        if(n && (!c.quiz || n===c.quiz)){ c.quiz=0; showBelly(n); }
+        if(n && !c.held && (!c.quiz || n===c.quiz)){ c.quiz=0; showBelly(n,c.item); }
         break;
       case "output_audio_buffer.started": setRobot("talk"); break;
       case "output_audio_buffer.stopped":
@@ -309,17 +323,20 @@
     }
   }
 
-  // بندق طلب يعرض تفاح على بطنه
+  // بندق طلب يعرض صورة على بطنه
   function runTools(c,items){
     var calls=items.filter(function(i){ return i.type==="function_call"; });
     if(!calls.length) return;
     calls.forEach(function(i){
       var a={}, ok=false; try{ a=JSON.parse(i.arguments)||{}; }catch(e){}
-      if(i.name==="show_apples" && a.count>=1 && a.count<=10 && a.count%1===0){
-        ok=true; c.noNum=0; c.quiz=a.hide_number?a.count:0; showBelly(a.count,a.hide_number);
+      var pic=typeof a.picture==="string"?a.picture.trim():"";
+      if(i.name==="show_on_belly" && a.count>=1 && a.count<=10 && a.count%1===0 && okPicture(pic)){
+        ok=true; c.noNum=0; c.item=pic;
+        c.held=a.label!=="number"&&a.label!=="question"; c.quiz=a.label==="question"?a.count:0;
+        if(c.held) showPicture(a.count,pic); else showBelly(a.count,pic,!!c.quiz);
       }
       c.dc.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:i.call_id,
-        output:ok?"shown":"error: count must be 1 to 10"}}));
+        output:ok?"shown":"error: not shown. picture must be one child-friendly emoji or one Arabic letter, count 1 to 10"}}));
     });
     // لو لسه ما اتكلّمش في نفس الدور، خلّيه يكمّل ويسأل
     if(!items.some(function(i){ return i.type==="message"; })) c.dc.send(JSON.stringify({type:"response.create"}));
@@ -363,7 +380,7 @@
   document.addEventListener("visibilitychange",function(){ if(document.hidden) end("دوس عليّا وكلّمني! 🙂","hidden"); });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  setRobot("idle"); dbgln("ready live v6");
+  setRobot("idle"); dbgln("ready live v7");
 })();
 </script>
 </body>
