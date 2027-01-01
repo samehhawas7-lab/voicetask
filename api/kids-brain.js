@@ -167,21 +167,30 @@ module.exports = async function(req,res){
     if(mnum){ var nn=parseInt(mnum[1],10); if(nn>=0&&nn<=10) num=nn; }
     reply = reply.replace(/\[\s*عدد\s*:\s*[0-9]{1,2}\s*\]/g,"").replace(/[*_`#>]+/g,"").replace(/\s{2,}/g," ").trim();
 
-    // ٣) نطق: تحويل الرد لصوت
-    var audioUrl=null;
+    // ٣) نطق: تحويل الرد لصوت — صوت طفل صغير فرحان لبندق
+    var audioUrl=null, terr="";
     try{
       var tr=await fetch("https://api.openai.com/v1/audio/speech",{
         method:"POST",
         headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
-        body:JSON.stringify({model:TTS_MODEL, voice:TTS_VOICE, input:reply.slice(0,400), format:"mp3"})
+        body:JSON.stringify({model:"gpt-4o-mini-tts", voice:"coral", input:reply.slice(0,400),
+          response_format:"mp3",
+          instructions:"اتكلّم بالعربي المصري زيّ طفل صغير فرحان صاحب لمحمد: صوت رفيع وطفولي وعالي شويّة، بنبرة لعب وحنان وحماس، وكلمات واضحة وبطيئة شويّة."})
       });
+      if(!tr.ok){ terr="tts1 "+tr.status; // fallback لو الموديل الجديد مش متاح
+        tr=await fetch("https://api.openai.com/v1/audio/speech",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({model:TTS_MODEL, voice:TTS_VOICE, input:reply.slice(0,400)})
+        });
+      }
       if(tr.ok){
         var ab=Buffer.from(await tr.arrayBuffer());
         if(ab.length>0 && ab.length<3*1024*1024) audioUrl="data:audio/mpeg;base64,"+ab.toString("base64");
-      }
-    }catch(e){ /* لو فشل الصوت، الواجهة تنطق بصوت المتصفّح */ }
+      } else { terr+=" tts2 "+tr.status; }
+    }catch(e){ terr="tts "+(e&&e.message||e); }
 
-    return send(200,{heard:heard, reply:reply, audio:audioUrl, num:num, by:by, cerr:cerr, serr:serr});
+    return send(200,{heard:heard, reply:reply, audio:audioUrl, num:num, by:by, cerr:cerr, serr:serr, terr:terr});
   }catch(e){
     return send(502,{error:"brain", detail:String(e&&e.message||e).slice(0,200)});
   }
