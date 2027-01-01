@@ -178,8 +178,11 @@
 
   // ---------- الكروت والتنقّل ----------
   var S={name:"start"}, cards=[], at=0;
-  function focus(i,quiet){ if(!cards.length) return; at=(i+cards.length)%cards.length; cards.forEach(function(c,k){ c.el.classList.toggle("on",k===at); }); cards[at].el.focus(); if(!quiet&&cards[at].hover) cards[at].hover(); }
-  function row(list,cls){ var d=el("div","cards"); cards=list; list.forEach(function(c,i){ var b=c.el=el("button","card"); b.type="button"; c.draw(b); b.addEventListener("click",function(){ focus(i,true); press(); }); b.addEventListener("mouseenter",function(){ if(at!==i) focus(i); }); d.appendChild(b); }); return d; }
+  function focus(i,quiet){ if(!cards.length) return; at=Math.max(0,Math.min(cards.length-1,i)); cards.forEach(function(c,k){ c.el.classList.toggle("on",k===at); }); cards[at].el.focus(); if(!quiet&&cards[at].hover) cards[at].hover(); }
+  // حركة مؤشر حقيقية بس: لما الكارت يكبر تحت مؤشر واقف مانغيّرش الاختيار
+  var mx=-1, my=-1;
+  function moved(e){ var m=mx>=0&&(e.clientX!==mx||e.clientY!==my); mx=e.clientX; my=e.clientY; return m; }
+  function row(list,cls){ var d=el("div","cards"); cards=list; list.forEach(function(c,i){ var b=c.el=el("button","card"); b.type="button"; c.draw(b); b.addEventListener("click",function(){ focus(i,true); press(); }); b.addEventListener("mousemove",function(e){ if(moved(e)&&at!==i) focus(i); }); d.appendChild(b); }); return d; }
   function show(name,nodes,cls){ S={name:name}; cards=name==="home"||name==="quiz"||name==="find"?cards:[]; panel.className="right "+(cls||""); panel.textContent=""; nodes.forEach(function(n){ panel.appendChild(n); }); }
 
   function home(greet){
@@ -267,6 +270,12 @@
   document.addEventListener("click",function(e){ if(S.name==="start") begin(); else if(S.name==="feed"&&!cards.length) fed(); });
   document.addEventListener("visibilitychange",function(){ if(document.hidden){ run++; hush(); clearTimeout(idle); } else if(inGame()||S.name==="home") home(); });
   start.focus();
+  if(/[?&]dbg\b/.test(location.search)){ // فحص: إيه اللي بيوصل من ريموت التلفزيون
+    var box=document.body.appendChild(el("div")), lines=[]; box.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:99;background:#000;color:#0f0;font:3vh monospace;direction:ltr;pointer-events:none;white-space:pre-wrap";
+    ["keydown","keyup","keypress","mousemove","mousedown","click","wheel","focus","blur","cursorStateChange"].forEach(function(t){ (t==="focus"||t==="blur"?window:document).addEventListener(t,function(e){
+      if(t==="mousemove"&&lines.length&&lines[lines.length-1].indexOf("mousemove")===0) lines.pop();
+      lines.push(t+" "+(e.keyCode!=null?e.keyCode+"/"+e.key:e.clientX!=null?Math.round(e.clientX)+","+Math.round(e.clientY):JSON.stringify(e.detail||""))); lines=lines.slice(-14); box.textContent=innerWidth+"x"+innerHeight+" "+(navigator.userAgent.match(/Chrome\/\d+/)||"")+" | "+lines.join(" | "); },true); });
+  }
   window.__tv=function(){ return {s:S.name,n:S.n,i:S.i,k:S.k,at:at,cards:cards.map(function(c){ return c.n||(c.p&&c.p[0]); }),ready:ready,need:CLIPS.length,audio:ac&&ac.state,busy:!!S.busy}; };
 })();
 </script>
