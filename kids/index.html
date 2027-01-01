@@ -135,6 +135,7 @@
   <div class="controls">
     <button class="talkbtn" id="talk">🎤 دوس واتكلّم</button>
     <div class="hint" id="hint"></div>
+    <div class="hint" id="dbg" style="opacity:.55;font-size:12px;direction:ltr"></div>
   </div>
 </div>
 
@@ -156,6 +157,7 @@
   var bubble=document.getElementById("bubble"),
       hint=document.getElementById("hint"),
       talk=document.getElementById("talk"),
+      dbg=document.getElementById("dbg"),
       robot=document.getElementById("robot"),
       ring=document.getElementById("ring"),
       player=document.getElementById("player"),
@@ -179,6 +181,7 @@
   }
   function esc(s){return String(s==null?"":s).replace(/[&<>]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;"})[c];});}
   function setHint(t){hint.textContent=t||"";}
+  function dbgln(t){ try{ if(dbg) dbg.textContent="• "+t; }catch(e){} }
 
   // ---- mic ----
   function getMic(){
@@ -196,13 +199,17 @@
 
   function startRec(){
     if(recording||busy) return;
+    if(!window.MediaRecorder){ dbgln("no MediaRecorder"); micProblem(new Error("no-getusermedia")); return; }
+    dbgln("getMic…");
     getMic().then(function(s){
+      dbgln("mic ok → rec");
       var mime=pickMime(); chunks=[];
       try{ rec = mime?new MediaRecorder(s,{mimeType:mime}):new MediaRecorder(s);}catch(e){ rec=new MediaRecorder(s);}
       rec.ondataavailable=function(e){ if(e.data&&e.data.size>0) chunks.push(e.data); };
       rec.onstop=function(){ cleanupMeter(); handleClip(); };
       rec.start();
       recording=true;
+      dbgln("recording "+((rec&&rec.mimeType)||"?"));
       talk.classList.add("rec"); talk.textContent="🔴 بسمعك... دوس لما تخلّص";
       setRobot("listen"); setHint("اتكلّم يا بطل..."); subtitle.textContent="أنا بسمعك 👂";
       startMeter(s);
@@ -242,7 +249,8 @@
 
   function handleClip(){
     var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
-    if(blob.size<1200){ setHint("ما سمعتش حاجة، جرّب تاني 🙂"); setRobot("idle"); subtitle.textContent="اضغط الزر وكلّمني!"; return; }
+    dbgln("clip "+blob.size+"b");
+    if(blob.size<1200){ setHint("ما سمعتش حاجة، جرّب تاني 🙂"); setRobot("idle"); subtitle.textContent="دوس الزر وكلّمني!"; return; }
     busy=true; talk.classList.add("busy"); setRobot("think"); setHint("بفكّر..."); subtitle.textContent="بفكّر في كلامك 🤔";
     var fr=new FileReader();
     fr.onload=function(){ sendToBrain(fr.result); };
@@ -255,6 +263,7 @@
     .then(function(r){return r.json().then(function(j){j.__status=r.status;return j;});})
     .then(function(j){
       busy=false; talk.classList.remove("busy");
+      dbgln("srv "+(j.__status||"?")+" heard:"+(j.heard||"-"));
       if(j.__status===503||j.need_key){
         setRobot("idle"); say("أنا لسه بجهّز صوتي! قول لبابا يوصّل «المفتاح» وأبقى أكلّمك 💛");
         setHint(""); subtitle.textContent="اضغط الزر وكلّمني!"; return;
@@ -267,9 +276,10 @@
       if(j.audio){ speakUrl(j.audio, j.reply); }
       else { speakTTS(j.reply); }
     })
-    .catch(function(){
+    .catch(function(err){
       busy=false; talk.classList.remove("busy"); setRobot("idle");
-      setHint("النت مش شغّال؟ جرّب تاني 🙂"); subtitle.textContent="اضغط الزر وكلّمني!";
+      dbgln("net err "+(err&&err.message||""));
+      setHint("النت مش شغّال؟ جرّب تاني 🙂"); subtitle.textContent="دوس الزر وكلّمني!";
     });
   }
 
@@ -291,8 +301,9 @@
 
   // ---- mic problems ----
   function micProblem(err){
-    recording=false; talk.classList.remove("rec"); talk.textContent="🎤 اضغط وكلّمني"; setRobot("idle");
+    recording=false; talk.classList.remove("rec"); talk.textContent="🎤 دوس واتكلّم"; setRobot("idle");
     var m=(err&&err.name)||String(err&&err.message||err);
+    dbgln("mic FAIL "+m);
     ov.hidden=false;
     if(m==="NotAllowedError"||m==="SecurityError"){
       ovTitle.textContent="محتاجين إذن الميكروفون";
@@ -312,7 +323,7 @@
   });
 
   // ---- button: one tap to start, it stops by itself (or tap again) ----
-  function toggleRec(e){ if(e){e.preventDefault();} if(busy) return; if(recording) stopRec(); else startRec(); }
+  function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap"); if(busy){dbgln("busy");return;} if(recording) stopRec(); else startRec(); }
   talk.addEventListener("click", toggleRec);
   // keyboard / TV remote OK
   document.addEventListener("keydown",function(e){
@@ -324,6 +335,7 @@
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
   setHint("دوس الزر مرة، اتكلّم، وهو هيسمعك لوحده 🙂");
+  dbgln("ready MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
