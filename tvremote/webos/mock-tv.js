@@ -51,6 +51,7 @@ wss.on("connection", (ws, req) => {
     log.push({ type: "rejected", reason: "origin " + origin });
     return ws.close(1008, "invalid origin");
   }
+  let narrow = false;            // STRICT=1: أذونات أضيق حين تختلف قائمتا البطاقة، كتلفزيون KMC
   ws.on("message", (raw) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
@@ -68,15 +69,22 @@ wss.on("connection", (ws, req) => {
         console.error("[mock] رفض الإقران: كتلة signed معدّلة — التوقيع باطل");
         return ws.close();
       }
-      const hasKey = msg.payload && msg.payload["client-key"] === CLIENT_KEY;
-      const respond = () => ws.send(JSON.stringify({
-        type: "registered", id: msg.id, payload: { "client-key": CLIENT_KEY }
-      }));
+      const sent = msg.payload && msg.payload["client-key"];
+      const card = msg.payload.manifest;
+      const same = JSON.stringify(signed.permissions) === JSON.stringify(card.permissions);
+      const KEY = process.env.STRICT && same ? CLIENT_KEY + "-full" : CLIENT_KEY;
+      const hasKey = sent === CLIENT_KEY || sent === CLIENT_KEY + "-full";
+      const respond = () => {
+        const k = hasKey ? sent : KEY;
+        narrow = !!process.env.STRICT && !/-full$/.test(k);   // الأذونات تُحفظ مع المفتاح
+        ws.send(JSON.stringify({ type: "registered", id: msg.id, payload: { "client-key": k } }));
+      };
       if (hasKey) {
         respond();                       // مفتاح معروف: نقبل فوراً
       } else {
         // إقران جديد: التلفزيون يعرض سؤالاً ثم يوافق المستخدم
         ws.send(JSON.stringify({ type: "response", id: msg.id, payload: { pairingType: "PROMPT" } }));
+        if (process.env.DECLINE) return setTimeout(() => ws.send(JSON.stringify({ type: "error", id: msg.id, error: "403 User denied access" })), 300);
         setTimeout(respond, 300);
       }
       return;
@@ -88,6 +96,9 @@ wss.on("connection", (ws, req) => {
       type: "response", id: msg.id, payload: Object.assign({ returnValue: true }, payload)
     }));
 
+    if (narrow && /networkinput|listLaunchPoints|launch$/.test(msg.uri)) {
+      return ws.send(JSON.stringify({ type: "error", id: msg.id, error: "401 insufficient permissions", payload: {} }));
+    }
     switch (msg.uri) {
       case "ssap://com.webos.service.networkinput/getPointerInputSocket":
         // التلفزيون الحقيقي يمنح الإدخال للبرامج (بلا Origin) ويمنعه عن

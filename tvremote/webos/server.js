@@ -15,6 +15,13 @@
 //           TV_IP=192.168.8.77 node server.js
 // ============================================================
 
+// على تابلت أندرويد: الحارس يجلب آخر نسخة ويعيد الخادم كلما خرج (spawnSync: لا يُكمل من هنا)
+if (require.main === module) {
+  let guard = null;
+  try { guard = require("./termux-run"); } catch {}
+  if (guard && guard.isTermux()) process.exit(guard.supervise());
+}
+
 const http = require("http");
 const https = require("https");
 const fs = require("fs");
@@ -1762,9 +1769,11 @@ const bridge = createBridge({
   site: process.env.CLOUD_SITE || CFG.cloudSite,
   tvIp: () => tvIp, tvPort: TV_PORT, tvUrl: process.env.TV_URL || "",
   ensureTv, powerOn, log,
+  // التحديث عن بُعد: يخرج فيجلب الحارس آخر نسخة ويعيد التشغيل
+  restart: process.env.KMC_CHILD ? () => setTimeout(() => process.exit(0), 5000) : null,
   store: {
     get: () => acSecrets.cloud || {},
-    set: (v) => { acSecrets.cloud = { token: v.token || "", clientKey: v.clientKey || "" }; saveSecrets(acSecrets); }
+    set: (v) => { acSecrets.cloud = { token: v.token || "", clientKey: v.clientKey || "", card: v.card || 0 }; saveSecrets(acSecrets); }
   }
 });
 
