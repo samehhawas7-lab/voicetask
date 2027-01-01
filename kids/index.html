@@ -125,7 +125,7 @@
   var REC_MS=5000; // يسجّل كام ثانية ثم يبعت لوحده
   var history=[];
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
-  var maxTimer=null, rafId=null, audioCtx=null, countTimer=null;
+  var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
 
   function setRobot(mode){
     robot.className="robot"+(mode&&mode!=="idle"?(" "+mode):"");
@@ -161,8 +161,9 @@
       var mime=pickMime(); chunks=[];
       try{ rec = mime?new MediaRecorder(s,{mimeType:mime}):new MediaRecorder(s);}catch(e){ rec=new MediaRecorder(s);}
       rec.ondataavailable=function(e){ if(e.data&&e.data.size>0) chunks.push(e.data); };
-      rec.onstop=function(){ cleanupMeter(); handleClip(); };
-      rec.start();
+      rec.onstop=function(){ finish(); };
+      sending=false;
+      try{ rec.start(1000); }catch(e){ try{rec.start();}catch(e2){} }
       recording=true;
       dbgln("recording "+((rec&&rec.mimeType)||"?"));
       setRobot("listen");
@@ -177,7 +178,12 @@
   function stopRec(){
     if(!recording) return;
     recording=false;
-    try{ rec && rec.state!=="inactive" && rec.stop(); }catch(e){}
+    try{ if(rec){ try{ rec.requestData && rec.requestData(); }catch(e){} if(rec.state!=="inactive") rec.stop(); } }catch(e){}
+    setTimeout(finish, 700); // احتياطي لو onstop ما اشتغلش على الجهاز
+  }
+  function finish(){
+    if(sending) return; sending=true;
+    cleanupMeter(); handleClip();
   }
   // سكوت تلقائي (لو اشتغل، يبعت أسرع)
   function startMeter(s){
@@ -284,7 +290,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v7 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
