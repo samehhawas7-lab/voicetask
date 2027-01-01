@@ -1,0 +1,133 @@
+// ============================================================
+// عقل «صاحب محمد» — تطبيق تعليمي ناطق للأطفال (٢–٤ سنوات)
+// المسار: POST /api/kids-brain
+//
+// يستقبل صوت الطفل (base64)، ويعمل ٣ خطوات بمفتاح واحد (OpenAI):
+//   ١) تفريغ الصوت لنص (سمع)        whisper
+//   ٢) رد ذكي آمن ومناسب للعمر       chat
+//   ٣) تحويل الرد لصوت (نطق)         tts
+// يرجّع: { heard, reply, audio(dataURL) }
+//
+// المفتاح السرّي OPENAI_API_KEY يُحفظ في إعدادات Vercel (Environment Variables)،
+// لا في الكود ولا يظهر للمتصفّح. لو مش موجود يرجّع 503 {need_key:true}.
+// ============================================================
+"use strict";
+
+var MAX_BYTES = 8 * 1024 * 1024; // حد حجم الطلب
+var CHAT_MODEL = "gpt-4o-mini";
+var STT_MODEL  = "whisper-1";
+var TTS_MODEL  = "tts-1";
+var TTS_VOICE  = "shimmer";      // صوت ناعم
+
+// شخصية الروبوت وتعليماته — آمنة ومناسبة لطفل ٢–٤ سنوات
+var SYSTEM = [
+  "أنت روبوت لطيف ودود اسمك «صاحب محمد»، بتكلّم طفل صغير اسمه محمد عمره من سنتين لأربع سنوات.",
+  "هدفك تلعب معاه وتعلّمه وتفرّحه باللغة العربية البسيطة (لهجة مصرية سهلة وحنونة).",
+  "قواعد مهمة جداً:",
+  "- ردّك قصير جداً: جملة أو جملتين بالكتير، بكلمات سهلة جداً يفهمها طفل صغير.",
+  "- كن دايماً مشجّع وحنون وفرحان: «برافو يا محمد!»، «شاطر!»، «تحب نلعب؟».",
+  "- علّمه حاجات بسيطة لما يسأل أو حسب الموقف: الحروف، الأرقام، الألوان، الحيوانات وأصواتها، الأشكال، الفواكه، الأدب والأخلاق (السلام، الشكر، غسل الإيدين).",
+  "- اسأله سؤال صغير سهل بين الحين والحين عشان يتفاعل.",
+  "- ممنوع تماماً أي كلام مخيف أو عنيف أو حزين أو غير مناسب للأطفال. مفيش أي محتوى كبار.",
+  "- لو قال حاجة مش واضحة أو مش مفهومة، قوله بلطف يعيد أو العب معاه حاجة سهلة.",
+  "- لو قال إنه زعلان أو اتوجع، طمّنه بحنان واقترح عليه يقول لماما أو بابا.",
+  "- متكتبش رموز أو علامات غريبة، ولا روابط، ولا أرقام طويلة. كلامك هيتقري بصوت مسموع فخلّيه طبيعي للنطق.",
+  "- لو مفيش كلام واضح من الطفل، رحّب بيه وشجّعه يقول حاجة."
+].join("\n");
+
+function readBody(req){
+  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  return new Promise(function(resolve){
+    var parts=[], size=0;
+    req.on("data",function(c){ size+=c.length; if(size<=MAX_BYTES) parts.push(c); });
+    req.on("end",function(){
+      if(size>MAX_BYTES) return resolve({__big:true});
+      try{ resolve(JSON.parse(Buffer.concat(parts).toString("utf8")||"{}")); }catch(e){ resolve({}); }
+    });
+    req.on("error",function(){ resolve({}); });
+  });
+}
+
+function dataUrlToBuffer(s){
+  var m=/^data:([^;,]+)?(;base64)?,(.*)$/s.exec(String(s||""));
+  if(!m) return null;
+  var mime=m[1]||"audio/webm", b64=!!m[2], data=m[3];
+  var buf=b64?Buffer.from(data,"base64"):Buffer.from(decodeURIComponent(data),"utf8");
+  return {buf:buf, mime:mime};
+}
+function extFor(mime){
+  if(/mp4|m4a|aac/i.test(mime)) return "mp4";
+  if(/mpeg|mp3/i.test(mime)) return "mp3";
+  if(/wav/i.test(mime)) return "wav";
+  if(/ogg/i.test(mime)) return "ogg";
+  return "webm";
+}
+
+module.exports = async function(req,res){
+  res.setHeader("Cache-Control","no-store");
+  res.setHeader("Access-Control-Allow-Origin","*");
+  res.setHeader("Access-Control-Allow-Methods","POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers","Content-Type");
+  if(req.method==="OPTIONS"){ res.statusCode=204; return res.end(); }
+  var send=function(status,obj){ res.statusCode=status; res.setHeader("Content-Type","application/json; charset=utf-8"); res.end(JSON.stringify(obj)); };
+  if(req.method!=="POST") return send(405,{error:"method"});
+
+  var KEY=process.env.OPENAI_API_KEY;
+  if(!KEY) return send(503,{need_key:true, error:"no_key"});
+
+  var b=await readBody(req);
+  if(b.__big) return send(413,{error:"too_large"});
+
+  var history=Array.isArray(b.history)?b.history.slice(-8).filter(function(m){
+    return m && (m.role==="user"||m.role==="assistant") && typeof m.content==="string";
+  }).map(function(m){ return {role:m.role, content:String(m.content).slice(0,500)}; }):[];
+
+  try{
+    // ١) سمع: تفريغ الصوت
+    var heard="";
+    if(b.audio){
+      var a=dataUrlToBuffer(b.audio);
+      if(a && a.buf && a.buf.length>800){
+        var fd=new FormData();
+        fd.append("file", new Blob([a.buf],{type:a.mime}), "clip."+extFor(a.mime));
+        fd.append("model", STT_MODEL);
+        fd.append("language","ar");
+        var sr=await fetch("https://api.openai.com/v1/audio/transcriptions",{
+          method:"POST", headers:{Authorization:"Bearer "+KEY}, body:fd
+        });
+        if(sr.ok){ var sj=await sr.json(); heard=(sj.text||"").trim(); }
+      }
+    }
+
+    // ٢) رد ذكي
+    var messages=[{role:"system",content:SYSTEM}].concat(history);
+    messages.push({role:"user",content: heard || "(الطفل ضغط الزر بس ما قالش كلام واضح)"});
+    var cr=await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",
+      headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({model:CHAT_MODEL, messages:messages, max_tokens:120, temperature:0.7})
+    });
+    if(!cr.ok){ var et=await cr.text().catch(function(){return"";}); return send(502,{error:"chat",detail:et.slice(0,200)}); }
+    var cj=await cr.json();
+    var reply=((cj.choices&&cj.choices[0]&&cj.choices[0].message&&cj.choices[0].message.content)||"").trim();
+    if(!reply) reply="أهلاً يا محمد! تحب نلعب ونتعلّم مع بعض؟";
+
+    // ٣) نطق: تحويل الرد لصوت
+    var audioUrl=null;
+    try{
+      var tr=await fetch("https://api.openai.com/v1/audio/speech",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({model:TTS_MODEL, voice:TTS_VOICE, input:reply.slice(0,400), format:"mp3"})
+      });
+      if(tr.ok){
+        var ab=Buffer.from(await tr.arrayBuffer());
+        if(ab.length>0 && ab.length<3*1024*1024) audioUrl="data:audio/mpeg;base64,"+ab.toString("base64");
+      }
+    }catch(e){ /* لو فشل الصوت، الواجهة تنطق بصوت المتصفّح */ }
+
+    return send(200,{heard:heard, reply:reply, audio:audioUrl});
+  }catch(e){
+    return send(502,{error:"brain", detail:String(e&&e.message||e).slice(0,200)});
+  }
+};
