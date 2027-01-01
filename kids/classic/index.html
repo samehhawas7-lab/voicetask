@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="بندق">
-<title>بندق 🤖 صاحب محمد</title>
+<title>بندق 🤖 صاحبك</title>
 <style>
   :root{
     --body:#3a9ef0; --body-d:#2479d6; --head:#5cb4ff;
@@ -130,7 +130,7 @@
 <div class="overlay" id="micOverlay" hidden>
   <div class="big">🎤</div>
   <h2 id="ovTitle">نحتاج الميكروفون</h2>
-  <p id="ovMsg">عشان محمد يكلّم بندق، اسمح باستخدام الميكروفون.</p>
+  <p id="ovMsg">عشان تكلّم بندق، اسمح باستخدام الميكروفون.</p>
   <button id="ovBtn">تمام، جرّب</button>
 </div>
 
@@ -308,7 +308,7 @@
         setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return;
       }
 
-      // سمع كلام حقيقي من محمد
+      // سمع كلام حقيقي من الطفل
       emptyCount=0;
       history.push({role:"user",content:j.heard});
       if(j.reply) history.push({role:"assistant",content:j.reply});
@@ -339,13 +339,13 @@
       if(j && j.reply){
         history.push({role:"assistant",content:j.reply});
         if(j.num!=null) showBelly(j.num);
-        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        say(j.reply); nextListen=!!convo; setStatus("قوللي، أنا سامعك 👂");
         if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
       } else { startRec(); }
     })
     .catch(function(){ busy=false; if(convo) startRec(); });
   }
-  // لو بندق ما سمعش محمد: يكمّل الدرس بنفسه (مش يعيد الترحيب)، ويوقف بلطف بعد كذا مرة
+  // لو بندق ما سمعش الطفل: يكمّل الدرس بنفسه (مش يعيد الترحيب)، ويوقف بلطف بعد كذا مرة
   function noHeard(){
     if(!convo){ setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return; }
     emptyCount++;
@@ -362,7 +362,7 @@
       if(j && j.reply){
         history.push({role:"assistant",content:j.reply});
         if(j.num!=null) showBelly(j.num);
-        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        say(j.reply); nextListen=!!convo; setStatus("قوللي، أنا سامعك 👂");
         if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
       } else { relisten(900); }
     })

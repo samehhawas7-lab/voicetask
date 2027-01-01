@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="بندق">
-<title>بندق 🤖 صاحب محمد</title>
+<title>بندق 🤖</title>
 <style>
   :root{
     --body:#3a9ef0; --body-d:#2479d6; --head:#5cb4ff;
@@ -27,42 +27,74 @@
     padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 10px)}
 
   .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
-  .robot{width:min(96vw,620px);max-height:70vh;transition:transform .3s;z-index:2}
-  .robot.listen{animation:lean 1.2s ease-in-out infinite}
-  .robot.think{animation:tilt 1s ease-in-out infinite}
+  /* بندق ثابت عشان مايشتّتش: الفم والعين بس اللي بيتحركوا */
+  .robot{width:100%;height:100%;max-width:620px;max-height:74vh;z-index:2}
   .robot.talk .mouth{animation:talk .28s ease-in-out infinite}
   .robot.talk .eye,.robot.listen .eye{filter:drop-shadow(0 0 16px var(--eye-glow))}
-  @keyframes lean{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
-  @keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+  .robot.think .eye{opacity:.6}
   @keyframes talk{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
   @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
   .eye{transform-origin:center;animation:blink 4.5s infinite}
-  .breathe{transform-origin:center bottom;animation:breathe 3.4s ease-in-out infinite}
-  @keyframes breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.01)}}
-
-  /* الإيدين والرجلين ثابتين؛ الإيدين بس بتتحرك وهو بيتكلّم زي البشر */
-  .armL,.armR{transform-box:fill-box;transform-origin:top center}
-  .robot.talk .armL{animation:gestL .8s ease-in-out infinite}
-  .robot.talk .armR{animation:gestR .8s ease-in-out infinite}
-  @keyframes gestL{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-17deg)}}
-  @keyframes gestR{0%,100%{transform:rotate(3deg)}50%{transform:rotate(17deg)}}
 
   .halo{position:absolute;width:min(92vw,560px);height:min(92vw,560px);border-radius:50%;
     border:8px solid rgba(255,138,91,.5);z-index:1;animation:halo 1.6s ease-out infinite}
   .halo.off{display:none}
   @keyframes halo{0%{transform:scale(.72);opacity:.9}100%{transform:scale(1.15);opacity:0}}
 
-  .bubble{position:absolute;top:12px;left:50%;transform:translateX(-50%);
-    width:max-content;max-width:92%;min-height:20px;background:rgba(255,255,255,.96);border-radius:24px;padding:14px 20px;
+  .bubble{position:absolute;top:8px;left:52px;right:8px;margin:0 auto;
+    width:fit-content;max-width:640px;min-height:20px;background:rgba(255,255,255,.96);border-radius:24px;padding:14px 20px;
     box-shadow:0 12px 34px rgba(20,60,40,.16);text-align:center;z-index:5;
     font-size:clamp(20px,5vw,30px);font-weight:800;color:#223;line-height:1.5}
   .bubble .heard{display:block;font-size:.6em;color:#8aa;font-weight:600;margin-bottom:4px}
   .bubble.empty{background:rgba(255,255,255,.74);font-weight:700;color:#256b4d}
 
   .status{z-index:5;font-size:clamp(16px,4.4vw,22px);font-weight:800;color:#16513a;margin-bottom:2px;min-height:26px;text-align:center}
-  /* الزرار الأحمر: هو بس اللي يفتح المكالمة ويقفلها */
-  .call{z-index:6;border:none;border-radius:999px;min-width:190px;min-height:76px;padding:0 30px;margin:6px 0 8px;cursor:pointer;
-    font:inherit;font-size:24px;font-weight:800;color:#fff;background:#e5322d;box-shadow:0 7px 0 #a81f1b;touch-action:manipulation}
+  /* الزرار الأحمر: هو بس اللي يفتح المكالمة ويقفلها، وعلى جنبه زرارين الدروس */
+  .bar{z-index:6;display:flex;gap:10px;align-items:stretch;justify-content:center;width:100%;max-width:620px;margin:6px 0 8px}
+  .bar button,.gear,.dadBar{font:inherit;cursor:pointer;touch-action:manipulation}
+  .call{flex:1.5;border:none;border-radius:999px;min-height:76px;padding:0 10px;
+    font-size:22px!important;font-weight:800!important;color:#fff;background:#e5322d;box-shadow:0 7px 0 #a81f1b}
+  .lesson{flex:1;border:4px solid #fff;border-radius:24px;min-height:76px;padding:4px 6px;background:rgba(255,255,255,.75);
+    font-size:18px!important;font-weight:800!important;color:#234;line-height:1.35}
+  .lesson[aria-pressed=true]{background:#ffd24d;border-color:#e0a500}
+  .lesson:focus-visible,.gear:focus-visible{outline:4px solid #256b4d}
+  .gear{position:absolute;z-index:7;top:calc(env(safe-area-inset-top) + 4px);left:4px;width:46px;height:46px;border:none;background:none;font-size:24px;opacity:.45}
+  .dadBar{z-index:7;border:none;border-radius:999px;padding:12px 22px;margin-top:4px;background:#234;color:#fff;font-size:17px;font-weight:800}
+
+  /* لعبة «أنا جعان»: الأكل يتسحب لبطن بندق */
+  .tray{z-index:6;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:520px;padding:6px;border-radius:24px;background:rgba(255,255,255,.7)}
+  .tray span{font-size:clamp(38px,11vw,60px);line-height:1.2;text-align:center;touch-action:none;cursor:grab}
+  .tray span.gone{visibility:hidden}
+  .tray span.drag{position:relative;z-index:30;cursor:grabbing}
+
+  /* درس أجزاء الجسم: راس بندق فوق والرسمة تحته */
+  .bodyCard{display:flex;flex-direction:column;align-items:center;flex:1 1 0;min-height:0;width:100%;max-width:620px;
+    background:#fff;border-radius:28px;padding:8px;z-index:3}
+  .bodyCard svg{flex:1 1 0;min-height:0;width:100%;touch-action:manipulation}
+  .partName{min-height:1.5em;font-size:clamp(22px,6vw,34px);font-weight:900;color:#234;direction:ltr;text-align:center}
+  #kid [data-part],#kid .cloth{transition:opacity .2s}
+  #kid.spot [data-part]:not(.hot),#kid.spot .cloth{opacity:.22}
+  #rings ellipse{fill:none;stroke:#ffb300;stroke-width:5}
+  #rings.ok ellipse{stroke:#22a35a}
+  .board .stage{flex:0 0 21vh}
+  .board .bubble,.board .halo{display:none}
+  @media (orientation:landscape){
+    .board{display:grid!important;grid-template:1fr auto auto auto/1fr 1.4fr;justify-items:center;align-items:center}
+    .board .stage{height:100%} .board .bodyCard{height:100%}
+    .board>.status,.board>.dadBar,.board>.bar,.board>.dbg{grid-column:1/-1}
+  }
+
+  /* صفحة بابا */
+  .overlay.dad{justify-content:flex-start;overflow-y:auto;gap:16px;padding-top:calc(env(safe-area-inset-top) + 18px)}
+  .overlay.dad>*{flex-shrink:0}
+  .overlay.dad section{width:100%;max-width:520px;background:rgba(255,255,255,.1);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;text-align:right}
+  .overlay.dad h3{margin:0;font-size:19px}
+  .overlay.dad button,.overlay.pin button{padding:13px 18px;font-size:17px;border-radius:16px;box-shadow:none;font-family:inherit;cursor:pointer}
+  .overlay.dad .soft,.overlay.pin .soft{background:rgba(255,255,255,.2);color:#fff}
+  .overlay.dad textarea,.overlay.dad select{width:100%;font:inherit;font-size:17px;padding:12px;border-radius:14px;border:none;color:#123;background:#fff;user-select:text;-webkit-user-select:text}
+  .overlay.dad .row{display:flex;gap:10px;flex-wrap:wrap}
+  .rep{background:rgba(0,0,0,.2);border-radius:14px;padding:12px;font-size:16px;line-height:1.7;white-space:pre-line;user-select:text;-webkit-user-select:text}
+  .rep b{display:block;color:#ffd24d}
   .call:active{transform:translateY(5px);box-shadow:0 2px 0 #a81f1b}
   .call:focus-visible{outline:4px solid #fff;outline-offset:3px}
   .dbg{z-index:5;font-size:11px;opacity:.5;direction:ltr;min-height:14px;text-align:center}
@@ -80,18 +112,19 @@
 </head>
 <body>
 <div id="app">
+  <button class="gear" id="gear" type="button" aria-label="صفحة بابا">⚙️</button>
   <div class="bubble empty" id="bubble">أنا بندق 🤖 دوس الزرار الأحمر وكلّمني!</div>
 
   <div class="stage">
     <div class="halo" id="halo"></div>
-    <!-- بندق: روبوت أصلي ملوّن، بعيون تنوّر، إيدين ورجلين بيتحركوا، وشاشة في بطنه -->
+    <!-- بندق: روبوت أصلي ملوّن، ثابت، وشاشة كبيرة في بطنه -->
     <svg class="robot" id="robot" viewBox="0 0 220 300" aria-hidden="true">
-      <g class="breathe">
+      <g>
         <!-- الرجلين -->
-        <g class="legL"><rect x="78" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="88" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
-        <g class="legR"><rect x="122" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="132" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <g class="legL"><rect x="78" y="256" width="20" height="26" rx="10" fill="var(--leg)"/><ellipse cx="88" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <g class="legR"><rect x="122" y="256" width="20" height="26" rx="10" fill="var(--leg)"/><ellipse cx="132" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
         <!-- الإيدين -->
-        <g class="armL">
+        <g transform="translate(-21 -4)">
           <rect x="40" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
           <rect x="40" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
           <rect x="41" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
@@ -99,7 +132,7 @@
           <rect x="50.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
           <rect x="54.8" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
         </g>
-        <g class="armR">
+        <g transform="translate(21 -4)">
           <rect x="162" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
           <rect x="162" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
           <rect x="161.6" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
@@ -112,10 +145,10 @@
         <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="#3fae6a"/>
         <circle cx="110" cy="16" r="6" fill="var(--warm)"/>
         <!-- الجسم -->
-        <rect x="54" y="150" width="112" height="108" rx="30" fill="var(--body)" stroke="var(--body-d)" stroke-width="3"/>
+        <rect id="belly" x="39" y="147" width="142" height="121" rx="26" fill="var(--body)" stroke="var(--body-d)" stroke-width="3"/>
         <!-- شاشة البطن -->
-        <rect x="66" y="162" width="88" height="80" rx="12" fill="var(--screen)" stroke="var(--body-d)" stroke-width="2"/>
-        <text id="bellyNum" x="110" y="192" text-anchor="middle" font-size="30" font-weight="900" fill="var(--num)"></text>
+        <rect x="47" y="154" width="126" height="107" rx="14" fill="var(--screen)" stroke="var(--body-d)" stroke-width="2"/>
+        <text id="bellyNum" x="110" y="190" text-anchor="middle" font-size="36" font-weight="900" fill="var(--num)"></text>
         <g id="bellyItems"></g>
         <!-- الراس -->
         <rect x="50" y="40" width="120" height="104" rx="40" fill="var(--head)" stroke="var(--body-d)" stroke-width="3"/>
@@ -129,15 +162,47 @@
     </svg>
   </div>
 
+  <div class="tray" id="tray" hidden></div>
+  <div class="bodyCard" id="bodyCard" hidden>
+    <svg id="kid" viewBox="18 4 264 388" aria-label="رسمة طفل">
+      <g data-part="leg"><rect x="113" y="290" width="29" height="72" rx="13" fill="#f0bd93"/></g>
+      <g data-part="leg"><rect x="158" y="290" width="29" height="72" rx="13" fill="#f0bd93"/></g>
+      <g data-part="foot"><path d="M140 356 v12 a10 10 0 0 1 -10 12 h-26 a12 12 0 0 1 -2 -23 q10 -2 14 -6 Z" fill="#f0bd93" stroke="#d99a6c" stroke-width="2"/><path d="M98 366 v9 M105 364 v9 M112 363 v8" stroke="#d99a6c" stroke-width="2" stroke-linecap="round"/><ellipse cx="118" cy="368" rx="32" ry="20" fill="transparent"/></g>
+      <g data-part="foot"><path d="M160 356 v12 a10 10 0 0 0 10 12 h26 a12 12 0 0 0 2 -23 q-10 -2 -14 -6 Z" fill="#f0bd93" stroke="#d99a6c" stroke-width="2"/><path d="M202 366 v9 M195 364 v9 M188 363 v8" stroke="#d99a6c" stroke-width="2" stroke-linecap="round"/><ellipse cx="182" cy="368" rx="32" ry="20" fill="transparent"/></g>
+      <path class="cloth" d="M104 268 h92 l3 50 h-41 l-8 -18 l-8 18 h-41 Z" fill="#3f6fd1" stroke="#3f6fd1" stroke-width="6" stroke-linejoin="round"/>
+      <g data-part="arm"><path d="M100 226 L62 280" stroke="#f0bd93" stroke-width="24" stroke-linecap="round"/></g>
+      <g data-part="arm"><path d="M200 226 L238 280" stroke="#f0bd93" stroke-width="24" stroke-linecap="round"/></g>
+      <g data-part="hand"><g stroke="#f0bd93" stroke-width="9" stroke-linecap="round"><path d="M54 292 L34 297 M54 292 L36 309 M54 292 L46 316 M54 292 L58 317 M54 292 L72 302"/></g><circle cx="55" cy="291" r="14" fill="#f0bd93"/><circle cx="52" cy="298" r="29" fill="transparent"/></g>
+      <g data-part="hand"><g stroke="#f0bd93" stroke-width="9" stroke-linecap="round"><path d="M246 292 L266 297 M246 292 L264 309 M246 292 L254 316 M246 292 L242 317 M246 292 L228 302"/></g><circle cx="245" cy="291" r="14" fill="#f0bd93"/><circle cx="248" cy="298" r="29" fill="transparent"/></g>
+      <rect class="cloth" x="135" y="184" width="30" height="30" fill="#e3a97c"/>
+      <g data-part="tummy"><path d="M122 204 q28 16 56 0 q22 2 34 20 l-12 26 l-4 -4 v32 h-92 v-32 l-4 4 l-12 -26 q12 -18 34 -20 Z" fill="#ffc93c" stroke="#ffc93c" stroke-width="6" stroke-linejoin="round"/><path d="M150 226 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1Z" fill="#fff" opacity=".85"/></g>
+      <g data-part="ears"><circle cx="76" cy="124" r="17" fill="#f0bd93"/><path d="M70 117 q-6 8 2 15" stroke="#d99a6c" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="68" cy="124" r="25" fill="transparent"/></g>
+      <g data-part="ears"><circle cx="224" cy="124" r="17" fill="#f0bd93"/><path d="M230 117 q6 8 -2 15" stroke="#d99a6c" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="232" cy="124" r="25" fill="transparent"/></g>
+      <g data-part="face"><path d="M78 108 a72 76 0 0 1 144 0 q2 84 -72 86 q-74 -2 -72 -86 Z" fill="#f7cba3"/><ellipse cx="102" cy="150" rx="13" ry="9" fill="#ff9f93" opacity=".55"/><ellipse cx="198" cy="150" rx="13" ry="9" fill="#ff9f93" opacity=".55"/><path d="M108 91 q14 -9 27 -2 M165 89 q14 -7 27 2" stroke="#3a2418" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+      <g data-part="hair"><path d="M74 112 C60 46 104 12 150 12 C196 12 240 46 226 112 C220 92 212 80 200 72 C184 84 160 80 148 66 C136 80 112 84 98 74 C86 84 78 96 74 112 Z" fill="#3a2418"/><path d="M146 14 q-4 -10 8 -9 q-2 6 6 10 Z" fill="#3a2418"/></g>
+      <g data-part="eyes"><ellipse cx="121" cy="117" rx="15" ry="17" fill="#fff"/><circle cx="122" cy="119" r="10" fill="#5b3419"/><circle cx="122" cy="119" r="5.5" fill="#16100c"/><circle cx="126" cy="114" r="3.4" fill="#fff"/><circle cx="120" cy="116" r="23" fill="transparent"/></g>
+      <g data-part="eyes"><ellipse cx="179" cy="117" rx="15" ry="17" fill="#fff"/><circle cx="178" cy="119" r="10" fill="#5b3419"/><circle cx="178" cy="119" r="5.5" fill="#16100c"/><circle cx="182" cy="114" r="3.4" fill="#fff"/><circle cx="180" cy="116" r="23" fill="transparent"/></g>
+      <g data-part="nose"><path d="M150 126 q-13 17 -7 21 q7 5 14 0 q6 -4 -7 -21 Z" fill="#e3a173"/><circle cx="150" cy="139" r="15" fill="transparent"/></g>
+      <g data-part="mouth"><path d="M124 160 q26 9 52 0 q-6 25 -26 25 q-20 0 -26 -25 Z" fill="#b8323f"/><path d="M129 162.5 q21 6 42 0 l-2 6 q-19 5 -38 0 Z" fill="#fff"/><path d="M137 179 q13 -9 26 0 q-12 9 -26 0 Z" fill="#ff8f8f"/><ellipse cx="150" cy="171" rx="33" ry="17" fill="transparent"/></g>
+      <g id="rings" pointer-events="none"></g>
+    </svg>
+    <div class="partName" id="partName"></div>
+  </div>
+
   <div class="status" id="status"></div>
-  <button class="call" id="callBtn" type="button">📞 كلّم بندق</button>
+  <button class="dadBar" id="dadBar" type="button" hidden>👨 بابا بيتكلم — دوس لما تخلص</button>
+  <div class="bar">
+    <button class="lesson" data-lesson="numbers" type="button">🔢<br>١ – ١٠</button>
+    <button class="call" id="callBtn" type="button">📞 كلّم بندق</button>
+    <button class="lesson" data-lesson="body" type="button">🧒<br>جسمي</button>
+  </div>
   <div class="dbg" id="dbg"></div>
 </div>
 
 <div class="overlay" id="micOverlay" hidden>
   <div class="big">🎤</div>
   <h2 id="ovTitle">نحتاج الميكروفون</h2>
-  <p id="ovMsg">عشان محمد يكلّم بندق، اسمح باستخدام الميكروفون.</p>
+  <p id="ovMsg">عشان تكلّم بندق، اسمح باستخدام الميكروفون.</p>
   <button id="ovBtn">جرّب تاني</button>
   <div class="dbg" id="ovWhy"></div>
 </div>
@@ -152,16 +217,54 @@
   </form>
 </div>
 
+<div class="overlay pin" id="pinOverlay" hidden>
+  <div class="big">👨</div>
+  <h2 id="pinTitle"></h2>
+  <p id="pinMsg"></p>
+  <form id="pinForm">
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="40" aria-label="الرقم السري">
+    <button type="submit">تمام</button>
+    <button type="button" class="soft" id="pinForgot">نسيت الرقم</button>
+    <button type="button" class="soft" id="pinBack">رجوع لبندق</button>
+  </form>
+</div>
+
+<div class="overlay dad" id="dadPage" hidden>
+  <h2>صفحة بابا</h2>
+  <section>
+    <h3>🎙️ أوامر لبندق</h3>
+    <button type="button" id="dadTalk">هكلّم بندق بصوتي</button>
+    <textarea id="dadText" rows="2" maxlength="500" placeholder="أو اكتب: راجع معاه من واحد لخمسة"></textarea>
+    <button type="button" id="dadSend">ابعت لبندق</button>
+    <div id="dadSent" role="status"></div>
+  </section>
+  <section>
+    <h3>⏰ وقت اللعب في اليوم</h3>
+    <select id="limitSel" aria-label="وقت اللعب في اليوم"><option value="0">من غير حد</option><option value="10">10 دقايق</option><option value="15">15 دقيقة</option><option value="20">20 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">ساعة</option></select>
+    <div id="usedMsg"></div>
+    <button type="button" class="soft" id="moreTime">زوّد 10 دقايق النهارده بس</button>
+  </section>
+  <section>
+    <h3>📋 تقارير المكالمات</h3>
+    <div id="reports"></div>
+  </section>
+  <section>
+    <h3>🧠 الذاكرة</h3>
+    <div class="row"><button type="button" class="soft" id="wipeMem">امسح ذاكرة بندق</button><button type="button" class="soft" id="wipeRep">امسح التقارير</button></div>
+  </section>
+  <button type="button" id="dadClose">رجوع لبندق</button>
+</div>
+
 <audio id="player" autoplay playsinline></audio>
 
 <script>
 (function(){
   "use strict";
-  // مكالمة حيّة مع بندق: الصوت رايح جاي مباشرة (WebRTC)، ومحمد يقدر يقاطعه
+  // مكالمة حيّة مع بندق: الصوت رايح جاي مباشرة (WebRTC)، والطفل يقدر يقاطعه
   var TOKEN_API="/api/realtime-token", CALLS="https://api.openai.com/v1/realtime/calls", CODE_KEY="kids_access_code";
   var CONNECT_MS=20*1000;
   var RETRY_MS=[500,2000,4000,8000,15000]; // الخط وقع: يرجع لوحده
-  var IDLE_ASKS=2;                // لو محمد سكت، بندق يقول حاجة مرتين وبعدها يستنى ساكت من غير ما يقفل
+  var IDLE_ASKS=2;                // لو الطفل سكت، بندق يقول حاجة مرتين وبعدها يستنى ساكت من غير ما يقفل
   var SILENT_MS=5*60*1000;        // محدش اتكلم خالص: يقفل
   var HIDDEN_MS=30*1000;          // خرج من الصفحة
   var MAX_CALL_MS=60*60*1000, GRACE_MS=30*1000; // حد أقصى عشان المصروف
@@ -190,16 +293,18 @@
     t.setAttribute("font-weight","900"); t.setAttribute("fill","var(--num)");
     t.textContent=txt; bellyItems.appendChild(t);
   }
+  // صفوف من 5، وكل صف في النص
+  function row(n,item,ys,size){ for(var i=0;i<n;i++){ var r=i<5?0:1, k=r?n-5:Math.min(n,5); put(item,110+((i%5)-(k-1)/2)*24,ys[r],size); } }
   // n حاجات، والرقم أو «؟» فوقيهم
   function showBelly(n,item,hidden){
-    clearBelly(); bellyNum.textContent=hidden?"؟":toAr(n);
-    for(var i=0;i<n;i++) put(item,[78,94,110,126,142][i%5],i<5?214:230,13);
+    setView("robot"); clearBelly(); bellyNum.textContent=hidden?"؟":toAr(n);
+    row(n,item,[218,245],21);
   }
   // صور من غير رقم: واحدة تملا الشاشة، أو كذا واحدة في نصها
   function showPicture(n,item){
-    clearBelly();
-    if(n===1){ put(item,110,223,58); return; }
-    for(var i=0;i<n;i++) put(item,[78,94,110,126,142][i%5],n<=5?208:(i<5?198:220),15);
+    setView("robot"); clearBelly();
+    if(n===1){ put(item,110,237,80); return; }
+    row(n,item,n<=5?[216]:[202,232],22);
   }
   // إيموجي واحد أو حرف عربي واحد بس، ومن غير أسلحة أو خمور أو سجاير أو أدوية
   var BLOCKED=/[🔫🔪🗡⚔💣🧨🪓🏹🚬🍺🍻🍷🍸🍹🥂🥃🍾🍶🖕🔞💊💉🩸⚰🪦]/u;
@@ -237,7 +342,7 @@
     t=String(t||"").trim(); if(!t) return;
     var m=loadMem(); m.turns.push({w:w,t:t.slice(0,400)}); m.at=Date.now();
     if(!folding && m.turns.length>150) m.turns=m.turns.slice(-150);
-    saveMem(m); if(m.turns.length>=FOLD_AT*2) foldMem();
+    saveMem(m); noteReport(w,t); if(m.turns.length>=FOLD_AT*2) foldMem();
   }
   // الكلام القديم يتحوّل لملاحظات قصيرة؛ لو فشل، الكلام الأصلي يفضل زي ما هو
   var folding=false;
@@ -250,10 +355,11 @@
     .then(function(j){ if(!j.summary) return; var now=loadMem(); if(now.turns.length<n) return; now.summary=j.summary; now.turns=now.turns.slice(n); saveMem(now); })
     .catch(function(){}).then(function(){ folding=false; });
   }
+  var WHO={b:"بندق: ",p:"بابا: ",e:"نشاط: "};
   function ago(ms){ var h=ms/36e5; return h<1?"من شوية":h<24?"من كام ساعة":h<48?"امبارح":"من "+Math.round(h/24)+" يوم"; }
   function memoryText(){
     var m=loadMem(); if(!m.summary&&!m.turns.length) return "";
-    var tail=m.turns.slice(-40).map(function(t){ return (t.w==="b"?"بندق: ":"محمد أو بابا: ")+t.t; }).join("\n").slice(-4500);
+    var tail=m.turns.slice(-40).map(function(t){ return (WHO[t.w]||"الطفل: ")+t.t; }).join("\n").slice(-4500);
     return "آخر مرة اتكلمتوا: "+ago(Date.now()-m.at)+"\n"+(m.summary?"ملاحظات:\n"+m.summary+"\n":"")+(tail?"آخر كلام بينكم:\n"+tail:"");
   }
   // تفريغ الصوت بيوصل متأخر عن رد بندق، فنحجز مكانه عشان الترتيب يفضل صح
@@ -271,8 +377,9 @@
   function start(){
     if(call) return;
     if(!getCode()){ askCode(); return; }
+    if(timeLeft()<=0){ say("خلصنا لعب النهارده! نكمّل بكرة 💙"); dbgln("day limit"); return; }
     var c=call={pc:null,dc:null,mic:null,gen:0,tries:0,live:false,everLive:false,wait:null,gone:null,silent:null,timers:[],hideAt:0,
-      idle:0,quiet:false,turn:null,ending:false,text:"",said:false,noNum:0,quiz:0,item:"🍎",held:false,lock:null,buf:[],last:""};
+      idle:0,quiet:false,turn:null,ending:false,text:"",said:false,noNum:0,quiz:0,item:"🍎",held:false,busy:false,ask:false,talking:false,game:null,body:null,dad:false,base:"",lessons:{},report:null,lock:null,buf:[],last:""};
     setBtn(true); setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
     try{ var pp=player.play(); if(pp&&pp.catch) pp.catch(function(){}); }catch(e){}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ micProblem({name:"browser-no-mic"}); return; }
@@ -295,7 +402,7 @@
     getMic(c).then(function(){ alive();
       c.wait=setTimeout(function(){ if(mine()&&!c.live) drop(c,"timeout"); },CONNECT_MS);
       return fetch(TOKEN_API,{method:"POST",headers:{"Content-Type":"application/json","x-kids-code":encodeURIComponent(getCode())},
-        body:JSON.stringify({memory:memoryText(),resume:c.everLive})});
+        body:JSON.stringify({memory:memoryText(),resume:c.everLive,lesson:lesson})});
     })
     .then(function(r){
       if(r.status===401) throw fail("code");
@@ -304,7 +411,7 @@
     })
     .then(function(j){
       alive(); if(!j.token) throw fail("token","no token");
-      token=j.token; c.turn=j.turn||null;
+      token=j.token; c.turn=j.turn||null; c.base=j.base||""; c.lessons=j.lessons||{};
       var pc=c.pc=new RTCPeerConnection();
       pc.ontrack=function(e){
         if(!mine()) return;
@@ -338,7 +445,7 @@
   }
 
   function closeLine(c){
-    c.gen++; c.live=false; clearTimeout(c.wait); clearTimeout(c.gone); clearTimeout(c.stable);
+    c.gen++; c.live=c.busy=c.ask=c.talking=false; clearTimeout(c.wait); clearTimeout(c.gone); clearTimeout(c.stable);
     if(c.dc) try{ c.dc.close(); }catch(e){}
     if(c.pc) try{ c.pc.close(); }catch(e){}
     c.dc=c.pc=null; player.srcObject=null;
@@ -367,23 +474,232 @@
     if(navigator.wakeLock) navigator.wakeLock.request("screen").then(function(l){ if(call===c) c.lock=l; else l.release(); }).catch(function(){});
   }
 
+  // ---------- كلام الشاشة مع بندق ----------
+  function tell(c,text){ send(c,{type:"conversation.item.create",item:{type:"message",role:"system",content:[{type:"input_text",text:text}]}}); }
+  function respond(c){ if(c.busy) c.ask=true; else { c.ask=false; c.busy=true; send(c,{type:"response.create"}); } }
+  // حصلت حاجة محتاجة رد دلوقتي: يسيب اللي بيقوله ويرد عليها
+  function nudge(c,text){
+    if(!c||!c.live) return;
+    tell(c,text);
+    if(c.busy){ c.ask=true; send(c,{type:"response.cancel"}); }
+    if(c.talking) send(c,{type:"output_audio_buffer.clear"});
+    if(!c.busy) respond(c);
+  }
+  function touched(c){ if(c&&c.live){ heardSomeone(c); setQuiet(c,false); } }
+
   function onLive(c){
     var back=c.everLive; c.live=c.everLive=true; c.quiet=false; clearTimeout(c.wait);
     setRobot("listen"); setStatus("بندق معاك 💙"); dbgln(back?"live again":"live"); heardSomeone(c);
     c.stable=setTimeout(function(){ c.tries=0; },20000);
-    if(back){ if(c.last==="m") send(c,{type:"response.create"}); return; } // لو محمد كان مستني رد
+    if(c.dad) tell(c,DAD_ON);
+    if(back){
+      if(c.game) tell(c,"[الشاشة] لعبة «أنا جعان» لسه شغالة: طلبت "+c.game.want+" من "+c.game.pic+"، واتحط لحد دلوقتي "+c.game.got+".");
+      if(c.body) tell(c,"[الشاشة] رسمة الجسم ظاهرة على "+c.body.part+" (mode="+c.body.mode+").");
+      if(c.last==="m") respond(c); // لو كان مستني رد
+      return;
+    }
     c.timers.push(setTimeout(function(){ c.ending=true; },MAX_CALL_MS));
     c.timers.push(setTimeout(function(){ if(call===c) end("لعبنا كتير! نكمّل بعدين؟ 🙂","max time"); },MAX_CALL_MS+GRACE_MS));
+    c.tick=setInterval(function(){ if(call===c&&c.live) spend(c,5); },5000);
     keepAwake(c);
-    send(c,{type:"response.create"}); // بندق يبدأ بالسلام
+    var order=localStorage.getItem("kids_order");
+    if(order){ localStorage.removeItem("kids_order"); tell(c,"[بابا] كتب: "+order); remember("p",order); }
+    respond(c); // بندق يبدأ بالسلام
   }
+
+  // ---------- الشاشة: بندق أو رسمة الجسم ----------
+  var app=$("app"), tray=$("tray"), bodyCard=$("bodyCard"), kid=$("kid"), rings=$("rings"), partName=$("partName");
+  function setView(v){
+    var board=v==="body"; bodyCard.hidden=!board; app.classList.toggle("board",board);
+    robot.setAttribute("viewBox",board?"46 6 128 140":"0 0 220 300");
+    if(board){ clearBelly(); endGame(call); } else { mark(null); if(call) call.body=null; }
+  }
+
+  // ---------- الدروس ----------
+  var lesson=localStorage.getItem("kids_lesson")||"";
+  function paintLesson(){
+    [].forEach.call(document.querySelectorAll(".lesson"),function(b){ b.setAttribute("aria-pressed",b.dataset.lesson===lesson?"true":"false"); });
+    setView(lesson==="body"?"body":"robot");
+  }
+  [].forEach.call(document.querySelectorAll(".lesson"),function(b){ b.addEventListener("click",function(){
+    lesson=lesson===b.dataset.lesson?"":b.dataset.lesson; localStorage.setItem("kids_lesson",lesson);
+    var c=call; if(c) endGame(c); clearBelly(); paintLesson();
+    if(!c){ start(); return; }
+    if(!c.live) return; // لسه بيتصل
+    if(c.base) send(c,{type:"session.update",session:{type:"realtime",instructions:c.base+(lesson?"\n\n"+(c.lessons[lesson]||""):"")}});
+    touched(c);
+    nudge(c,lesson?"[الشاشة] بابا داس زرار درس "+(lesson==="body"?"أجزاء الجسم":"الأرقام من واحد لعشرة")+". ابدأه دلوقتي على طول.":"[الشاشة] بابا قفل الدرس. ارجعوا للدردشة العادية.");
+  }); });
+
+  // ---------- أجزاء الجسم ----------
+  var NAMES={face:"وجه",head:"راس",hair:"شعر",eyes:"عينين",ears:"ودان",nose:"مناخير",mouth:"بق",hand:"إيد",arm:"دراع",tummy:"بطن",leg:"رجل",foot:"قدم"};
+  // الراس فيها الوجه والشعر والودان، والوجه فيه العينين والمناخير والبق
+  var INSIDE={face:["face","eyes","nose","mouth"],head:["head","face","hair","ears","eyes","nose","mouth"]};
+  function inside(p){ return INSIDE[p]||[p]; }
+  function mark(part,good){
+    while(rings.firstChild) rings.removeChild(rings.firstChild);
+    rings.setAttribute("class",good?"ok":""); kid.setAttribute("class",part?"spot":"");
+    var boxes=[];
+    [].forEach.call(kid.querySelectorAll("[data-part]"),function(g){
+      var on=!!part&&inside(part).indexOf(g.getAttribute("data-part"))>=0; g.classList.toggle("hot",on);
+      if(on){ var b=g.getBBox(); boxes.push([b.x,b.y,b.x+b.width,b.y+b.height]); }
+    });
+    if(INSIDE[part]) boxes=[boxes.reduce(function(a,b){ return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]; })];
+    boxes.forEach(function(b){
+      var e=document.createElementNS("http://www.w3.org/2000/svg","ellipse"), w=(b[2]-b[0])/2, h=(b[3]-b[1])/2;
+      e.setAttribute("cx",b[0]+w); e.setAttribute("cy",b[1]+h); e.setAttribute("rx",w+5); e.setAttribute("ry",h+5); rings.appendChild(e);
+    });
+  }
+  function title(p){ return p.charAt(0).toUpperCase()+p.slice(1); }
+  function showPart(c,mode,part){
+    setView("body"); c.body={mode:mode,part:part,lock:0};
+    mark(mode==="touch"?null:part);
+    partName.textContent=mode==="teach"?title(part)+" · "+NAMES[part]:mode==="ask"?"؟":"👆 "+title(part);
+  }
+  kid.addEventListener("pointerdown",function(e){
+    var g=e.target.closest&&e.target.closest("[data-part]"), c=call; if(!g||!c||!c.live) return;
+    var hit=g.getAttribute("data-part"), b=c.body||(c.body={mode:"free",part:"",lock:0});
+    if(b.mode==="ask"||Date.now()<b.lock) return; // مستنيين يقول الاسم، أو لمسة ورا لمسة
+    b.lock=Date.now()+1200; touched(c);
+    if(b.mode==="touch"){
+      var good=inside(b.part).indexOf(hit)>=0;
+      if(good){ mark(b.part,true); partName.textContent="✅ "+title(b.part)+" · "+NAMES[b.part]; b.mode="done"; }
+      remember("e","المطلوب يشاور على "+b.part+"، لمس "+(good?b.part+": صح":hit+": مش هو"));
+      nudge(c,"[الشاشة] طلبت "+b.part+(good?"، ولمسها صح من نفسه. افرح بيه وكمّل.":"، بس هو لمس "+hit+". قوله بلطف دي اسمها إيه، وخلّيه يدوّر تاني على "+b.part+". الرسمة لسه مستنياه."));
+    } else {
+      mark(hit); partName.textContent=title(hit)+" · "+NAMES[hit];
+      nudge(c,"[الشاشة] لمس "+hit+" من نفسه، وهي منوّرة دلوقتي. قوله اسمها وكمّل.");
+    }
+  });
+
+  // ---------- لعبة «أنا جعان» ----------
+  function endGame(c){ tray.hidden=true; tray.textContent=""; if(c&&c.game){ clearTimeout(c.game.t); c.game=null; } }
+  function startGame(c,pic,want){
+    setView("robot"); endGame(c); clearBelly(); c.quiz=0; c.held=true; c.noNum=0;
+    c.game={pic:pic,want:want,got:0,t:null};
+    for(var i=0,n=want<=3?5:10;i<n;i++){ var s=document.createElement("span"); s.textContent=pic; tray.appendChild(s); }
+    tray.hidden=false;
+  }
+  function feed(c,el){
+    var g=c.game; if(!g||el.className==="gone") return;
+    el.className="gone"; g.got++; c.item=g.pic; showBelly(g.got,g.pic); touched(c);
+    clearTimeout(g.t);
+    // نستنى شوية يمكن لسه هيحط كمان
+    g.t=setTimeout(function(){
+      if(call!==c||c.game!==g) return;
+      var ok=g.got===g.want, more=g.got>g.want;
+      if(!ok&&g.told===g.got) return; g.told=g.got;
+      remember("e","لعبة أنا جعان: طلب "+g.want+" وحط "+g.got+(ok?": صح":""));
+      if(ok||more) endGame(c);
+      nudge(c,"[الشاشة] طلبت "+g.want+" وحط في بطنك "+g.got+(ok?". صح بالظبط!":more?". زيادة، واللعبة وقفت: عدّوهم سوا، وبعدها ابدأها تاني بنفس العدد.":". لسه ناقص "+(g.want-g.got)+"، واللعبة مستنياه يكمّل."));
+    },g.got<g.want?6000:1500);
+  }
+  tray.addEventListener("pointerdown",function(e){
+    var el=e.target, c=call; if(el.parentNode!==tray||el.className||!c||!c.game) return;
+    var x=e.clientX, y=e.clientY, id=e.pointerId; e.preventDefault(); el.setPointerCapture(id); el.className="drag";
+    function move(v){ if(v.pointerId===id) el.style.transform="translate("+(v.clientX-x)+"px,"+(v.clientY-y)+"px) scale(1.25)"; }
+    function up(v){
+      if(v.pointerId!==id) return;
+      el.removeEventListener("pointermove",move); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up);
+      el.style.transform=""; el.className="";
+      if(v.type==="pointercancel"||call!==c) return;
+      var r=robot.getBoundingClientRect(), tap=Math.abs(v.clientX-x)+Math.abs(v.clientY-y)<12; // الدوسة كمان تنفع
+      if(tap||(v.clientY<r.bottom&&v.clientY>r.top&&v.clientX>r.left&&v.clientX<r.right)) feed(c,el);
+    }
+    el.addEventListener("pointermove",move); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up);
+  });
+
+  // ---------- وقت اللعب ----------
+  function today(){ var d=new Date(), k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(), u=null; try{ u=JSON.parse(localStorage.getItem("kids_day")); }catch(e){} return u&&u.d===k?u:{d:k,s:0,x:0}; }
+  function saveDay(u){ localStorage.setItem("kids_day",JSON.stringify(u)); }
+  function limitMin(){ return +localStorage.getItem("kids_limit")||0; }
+  function timeLeft(){ var l=limitMin(), u=today(); return l?(l+u.x)*60-u.s:Infinity; }
+  function spend(c,sec){
+    var u=today(); u.s+=sec; saveDay(u); if(c.report) c.report.secs+=sec;
+    if(timeLeft()>0||c.bye) return; c.bye=true;
+    nudge(c,"[الشاشة] وقت اللعب اللي بابا حدده النهارده خلص. ودّعه بجملة واحدة حنينة وقوله «يلا نكمّل بكرة»، وماتسألوش حاجة.");
+    setTimeout(function(){ c.ending=true; },300);
+    c.timers.push(setTimeout(function(){ if(call===c) end("خلصنا لعب النهارده! نكمّل بكرة 💙","day limit"); },25000));
+  }
+
+  // ---------- تقارير بابا (على الجهاز ده بس) ----------
+  function loadReps(){ try{ var r=JSON.parse(localStorage.getItem("kids_reports")); if(Array.isArray(r)) return r; }catch(e){} return []; }
+  function saveReps(r){ try{ localStorage.setItem("kids_reports",JSON.stringify(r.slice(-30))); }catch(e){} }
+  function putRep(x){ var r=loadReps().filter(function(y){ return y.at!==x.at; }); r.push(x); r.sort(function(a,b){ return a.at-b.at; }); saveReps(r); }
+  function noteReport(w,t){
+    var c=call; if(!c) return; var r=c.report||(c.report={at:Date.now(),secs:0,turns:[]});
+    r.turns.push({w:w,t:t.slice(0,400)}); r.turns=r.turns.slice(-120); putRep(r);
+  }
+  var writing={};
+  function writeReports(){
+    loadReps().forEach(function(r){
+      if(!r.turns||writing[r.at]||(call&&call.report&&call.report.at===r.at)) return;
+      if(!r.turns.some(function(t){ return t.w==="m"||t.w==="e"; })){ saveReps(loadReps().filter(function(y){ return y.at!==r.at; })); return; } // محدش اتكلم
+      writing[r.at]=true;
+      fetch("/api/kids-memory",{method:"POST",headers:{"Content-Type":"application/json","x-kids-code":encodeURIComponent(getCode())},body:JSON.stringify({report:true,turns:r.turns})})
+      .then(function(x){ if(!x.ok) throw new Error(x.status); return x.json(); })
+      .then(function(j){ if(j.summary&&loadReps().some(function(y){ return y.at===r.at; })) putRep({at:r.at,secs:r.secs,text:j.summary}); })
+      .catch(function(){}).then(function(){ delete writing[r.at]; paintReps(); });
+    });
+  }
+  function paintReps(){
+    var box=$("reports"), l=loadReps().reverse(); box.textContent=l.length?"":"لسه مفيش تقارير. أول تقرير هيظهر بعد المكالمة الجاية.";
+    l.forEach(function(r){
+      var d=document.createElement("div"), b=document.createElement("b"); d.className="rep";
+      b.textContent=new Date(r.at).toLocaleString("ar-EG",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"})+" · "+Math.max(1,Math.round(r.secs/60))+" د";
+      d.appendChild(b); d.appendChild(document.createTextNode(r.text||(writing[r.at]?"بيتكتب...":"هيتكتب بعد المكالمة.")));
+      d.style.marginBottom="10px"; box.appendChild(d);
+    });
+  }
+
+  // ---------- صفحة بابا ----------
+  // الرقم بيمنع طفل صغير بس، مش قفل حقيقي: كل حاجة هنا على الجهاز نفسه
+  var DAD_ON="[بابا] دخل بالرقم السري، واللي هيتكلم دلوقتي هو بابا نفسه لحد ما توصلك رسالة إنه خلص. رحّب بيه بجملة واسمع أوامره ونفّذها.";
+  var pinOv=$("pinOverlay"), pinInput=$("pinInput"), dadPage=$("dadPage"), dadBar=$("dadBar"), forgot=false;
+  function openPin(f){
+    forgot=!!f; var has=localStorage.getItem("kids_pin"); pinInput.value=""; pinOv.hidden=false; $("pinForgot").hidden=!has||forgot;
+    $("pinTitle").textContent=forgot?"اكتب رمز بندق الطويل":has?"الرقم السري":"اختار رقم سري ليك";
+    $("pinMsg").textContent=forgot?"الرمز اللي كتبته أول مرة فتحت بندق.":has?"":"من 4 أرقام أو أكتر، وخليه غير رمز التليفون.";
+    pinInput.inputMode=forgot?"text":"numeric"; pinInput.focus();
+  }
+  function openDad(){
+    pinOv.hidden=true; pinInput.blur(); dadPage.hidden=false; $("dadSent").textContent=""; $("limitSel").value=String(limitMin()); paintUsed(); paintReps(); writeReports();
+  }
+  function paintUsed(){ var u=today(); $("usedMsg").textContent="لعب النهارده: "+Math.round(u.s/60)+" دقيقة"+(u.x?" (زوّدت "+u.x+")":""); $("moreTime").hidden=!limitMin(); }
+  $("gear").addEventListener("click",function(){ openPin(); });
+  $("pinBack").addEventListener("click",function(){ pinOv.hidden=true; pinInput.blur(); });
+  $("pinForgot").addEventListener("click",function(){ openPin(true); });
+  $("pinForm").addEventListener("submit",function(e){
+    e.preventDefault(); var v=pinInput.value.trim(), has=localStorage.getItem("kids_pin"), ar=v.replace(/[٠-٩]/g,function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); });
+    if(forgot){ if(v&&v===getCode()){ localStorage.removeItem("kids_pin"); openPin(); } else { $("pinMsg").textContent="الرمز مش مظبوط."; } return; }
+    if(!has){ if(!/^\d{4,}$/.test(ar)){ $("pinMsg").textContent="لازم 4 أرقام أو أكتر."; return; } localStorage.setItem("kids_pin",ar); openDad(); return; }
+    if(ar===has) openDad(); else { pinInput.value=""; $("pinMsg").textContent="الرقم مش مظبوط، جرّب تاني."; }
+  });
+  $("dadClose").addEventListener("click",function(){ dadPage.hidden=true; });
+  function setDad(c,on){ c.dad=on; dadBar.hidden=!on; clearTimeout(c.dadT); if(on) c.dadT=setTimeout(function(){ dadDone(c); },3*60*1000); }
+  function dadDone(c){ if(call!==c||!c.dad) return; setDad(c,false); nudge(c,"[بابا] خلص كلامه، واللي بيتكلم دلوقتي هو الطفل. نفّذ اللي بابا طلبه معاه على طول."); }
+  $("dadTalk").addEventListener("click",function(){
+    dadPage.hidden=true; if(!call) start(); var c=call; if(!c) return;
+    setDad(c,true); touched(c); nudge(c,DAD_ON);
+  });
+  dadBar.addEventListener("click",function(){ if(call) dadDone(call); });
+  $("dadSend").addEventListener("click",function(){
+    var t=$("dadText").value.trim(), c=call; if(!t) return; $("dadText").value="";
+    if(c&&c.live){ remember("p",t); touched(c); nudge(c,"[بابا] كتب: "+t); $("dadSent").textContent="✅ وصل لبندق"; }
+    else { localStorage.setItem("kids_order",t); $("dadSent").textContent="✅ بندق هينفّذه أول ما المكالمة تفتح"; }
+  });
+  $("limitSel").addEventListener("change",function(){ localStorage.setItem("kids_limit",this.value); paintUsed(); });
+  $("moreTime").addEventListener("click",function(){ var u=today(); u.x+=10; saveDay(u); paintUsed(); });
+  $("wipeMem").addEventListener("click",function(){ if(confirm("تمسح كل اللي بندق فاكره على الجهاز ده؟")){ localStorage.removeItem(MEM_KEY); alert("اتمسحت."); } });
+  $("wipeRep").addEventListener("click",function(){ if(confirm("تمسح كل التقارير؟")){ localStorage.removeItem("kids_reports"); paintReps(); } });
 
   function onEvent(c,ev){
     switch(ev.type){
       case "response.created":
+        c.busy=true;
         // الكلام بعد عن العدّ: نفضّي شاشة البطن
         // (ولو سأله «دول كام؟» أو عارض صورة، نسيبها وقت أطول)
-        if(c.text){
+        if(c.text && !c.game){
           if(lastNumber(c.text)) c.noNum=0;
           else if(++c.noNum>=(c.quiz||c.held?6:2)){ clearBelly(); c.quiz=0; c.held=false; c.item="🍎"; }
         }
@@ -391,27 +707,28 @@
       case "response.output_audio_transcript.delta":
         c.text+=ev.delta||""; say(c.text); var n=lastNumber(c.text);
         // في السؤال: الرقم يتكشف بس لما بندق يقول العدد الصح
-        if(n && !c.held && (!c.quiz || n===c.quiz)){ c.quiz=0; showBelly(n,c.item); }
+        if(n && !c.held && bodyCard.hidden && (!c.quiz || n===c.quiz)){ c.quiz=0; showBelly(n,c.item); }
         break;
-      case "output_audio_buffer.started": setRobot("talk"); break;
+      case "output_audio_buffer.started": c.talking=true; setRobot("talk"); break;
       case "output_audio_buffer.stopped":
-        if(c.ending){ end("لعبنا كتير! نكمّل بعدين؟ 🙂","max time"); break; }
+        c.talking=false;
+        if(c.ending){ end(c.bye?"خلصنا لعب النهارده! نكمّل بكرة 💙":"لعبنا كتير! نكمّل بعدين؟ 🙂",c.bye?"day limit":"max time"); break; }
         setRobot("listen"); break;
-      case "output_audio_buffer.cleared": setRobot("listen"); break;
+      case "output_audio_buffer.cleared": c.talking=false; setRobot("listen"); break;
       case "input_audio_buffer.speech_started": setRobot("listen"); dbgln("hearing"); break;
       case "input_audio_buffer.speech_stopped": setRobot("think"); break;
-      case "input_audio_buffer.committed": c.buf.push({id:ev.item_id,w:"m",t:null}); break;
+      case "input_audio_buffer.committed": c.buf.push({id:ev.item_id,w:c.dad?"p":"m",t:null}); break;
       case "conversation.item.input_audio_transcription.completed":
       case "conversation.item.input_audio_transcription.failed":
         var said=realSpeech(ev.transcript), slot=c.buf.filter(function(x){ return x.id===ev.item_id; })[0];
-        if(slot) slot.t=said; else if(said) c.buf.push({w:"m",t:said});
-        if(said){ if(!c.buf.length||c.buf[c.buf.length-1].w==="m") c.last="m"; heardSomeone(c); setQuiet(c,false); dbgln("heard: "+said); }
+        if(slot) slot.t=said; else if(said) c.buf.push({w:c.dad?"p":"m",t:said});
+        if(said){ if(!c.buf.length||c.buf[c.buf.length-1].w!=="b") c.last="m"; heardSomeone(c); setQuiet(c,false); dbgln("heard: "+said); }
         flushTurns(c); break;
       case "input_audio_buffer.timeout_triggered":
         c.idle++; dbgln("idle "+c.idle); if(c.idle>=IDLE_ASKS) setQuiet(c,true); break;
       case "response.done":
         var r=ev.response||{};
-        keepSaid(c); flushTurns(c);
+        c.busy=false; keepSaid(c); flushTurns(c);
         if(r.status==="failed"){
           var er=(r.status_details&&r.status_details.error)||{}, code=er.code||er.type||"";
           if(/quota|billing/.test(code)) end("بندق تعبان شوية، جرّب كمان شوية 💛","failed "+code);
@@ -419,8 +736,13 @@
           break;
         }
         if(r.status==="completed") runTools(c,r.output||[]);
+        if(c.ask) respond(c);
         break;
-      case "error": dbgln("err "+((ev.error&&(ev.error.code||ev.error.message))||"")); break;
+      case "error":
+        var ec=(ev.error&&ev.error.code)||"";
+        if(ec==="conversation_already_has_active_response"){ c.busy=c.ask=true; break; }
+        if(ec==="response_cancel_not_active"){ c.busy=false; if(c.ask) respond(c); break; }
+        dbgln("err "+((ev.error&&(ev.error.code||ev.error.message))||"")); break;
     }
   }
 
@@ -434,25 +756,31 @@
       if(i.name==="show_on_belly" && a.count>=1 && a.count<=10 && a.count%1===0 && okPicture(pic)){
         ok=true; c.noNum=0; c.item=pic;
         c.held=a.label!=="number"&&a.label!=="question"; c.quiz=a.label==="question"?a.count:0;
-        if(c.held) showPicture(a.count,pic); else showBelly(a.count,pic,!!c.quiz);
+        endGame(c); if(c.held) showPicture(a.count,pic); else showBelly(a.count,pic,!!c.quiz);
+      } else if(i.name==="feed_game" && a.count>=1 && a.count<=10 && a.count%1===0 && okPicture(pic)){
+        ok=true; startGame(c,pic,a.count);
+      } else if(i.name==="body_figure" && NAMES.hasOwnProperty(a.part) && /^(teach|touch|ask)$/.test(a.mode)){
+        ok=true; showPart(c,a.mode,a.part);
+        if(a.mode==="ask") remember("e","بندق سأله عن اسم "+a.part);
       }
       send(c,{type:"conversation.item.create",item:{type:"function_call_output",call_id:i.call_id,
-        output:ok?"shown":"error: not shown. picture must be one child-friendly emoji or one Arabic letter, count 1 to 10"}});
+        output:ok?"shown":"error: not shown. check the tool parameters: picture is one child-friendly emoji (or one Arabic letter), count 1 to 10"}});
     });
     // لو لسه ما اتكلّمش في نفس الدور، خلّيه يكمّل ويسأل
-    if(!items.some(function(i){ return i.type==="message"; })) send(c,{type:"response.create"});
+    if(!items.some(function(i){ return i.type==="message"; })) respond(c);
   }
 
   function end(msg,why){
     var c=call; if(!c) return;
     keepSaid(c); flushTurns(c,true); call=null;
-    c.timers.forEach(clearTimeout); clearTimeout(c.silent); closeLine(c);
+    c.timers.forEach(clearTimeout); clearTimeout(c.silent); clearInterval(c.tick); clearTimeout(c.dadT); dadBar.hidden=true;
+    endGame(c); mark(null); partName.textContent=""; closeLine(c);
     if(c.mic) c.mic.getTracks().forEach(function(t){ t.onended=null; t.stop(); }); // الميكروفون يقفل فعلاً
     if(c.lock) c.lock.release().catch(function(){});
-    setRobot("idle"); setBtn(false); clearBelly();
+    setRobot("idle"); setBtn(false); clearBelly(); paintLesson();
     if(msg) say(msg);
     setStatus(""); dbgln("off: "+(why||""));
-    foldMem();
+    if(c.report) putRep(c.report); foldMem(); writeReports();
   }
 
   function micProblem(err){
@@ -493,13 +821,13 @@
   });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  // لبابا: /kids/?forget بيمسح ذاكرة بندق من الجهاز ده
+  // /kids/?forget بيمسح ذاكرة بندق من الجهاز ده
   if(/[?&]forget\b/.test(location.search)){
     if(confirm("تمسح كل اللي بندق فاكره على الجهاز ده؟")){ localStorage.removeItem(MEM_KEY); say("نسيت كل حاجة، نبدأ من جديد! 🙂"); }
     window.history.replaceState(null,"",location.pathname);
   }
 
-  setRobot("idle"); dbgln("ready live v8");
+  setRobot("idle"); paintLesson(); dbgln("ready live v9");
 })();
 </script>
 </body>
