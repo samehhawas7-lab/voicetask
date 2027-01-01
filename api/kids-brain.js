@@ -40,6 +40,21 @@ var SYSTEM = [
   "- لو زعلان أو اتوجع، طمّنه واقترح يقول لماما أو بابا."
 ].join("\n");
 
+// رسائل Anthropic لازم تبدأ بـ user وتتبادل user/assistant وتنتهي بـ user
+function buildClaudeMsgs(history, userTurn){
+  var out=[];
+  for(var i=0;i<history.length;i++){
+    var m=history[i];
+    if(!m||(m.role!=="user"&&m.role!=="assistant")) continue;
+    if(out.length===0 && m.role!=="user") continue;           // لازم يبدأ بـ user
+    if(out.length>0 && out[out.length-1].role===m.role){ out[out.length-1]={role:m.role,content:m.content}; continue; } // بلاش دورين ورا بعض
+    out.push({role:m.role,content:m.content});
+  }
+  if(out.length && out[out.length-1].role==="user"){ out[out.length-1]={role:"user",content:out[out.length-1].content+"\n"+userTurn}; }
+  else out.push({role:"user",content:userTurn});
+  return out;
+}
+
 function readBody(req){
   if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
   return new Promise(function(resolve){
@@ -120,7 +135,7 @@ module.exports = async function(req,res){
           method:"POST",
           headers:{"x-api-key":ANTHROPIC,"anthropic-version":"2023-06-01","content-type":"application/json"},
           body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:150, system:SYSTEM,
-            messages: history.concat([{role:"user",content:userTurn}]) })
+            messages: buildClaudeMsgs(history, userTurn) })
         });
         if(ar.ok){ var aj=await ar.json(); reply=((aj.content&&aj.content[0]&&aj.content[0].text)||"").trim(); if(reply) by="claude"; }
         else { cerr="claude "+ar.status+" "+(await ar.text().catch(function(){return"";})).slice(0,120); }
