@@ -252,7 +252,7 @@
 
   // ---------- الريموت ----------
   function press(){ if(S.name==="feed") fed(); else if(cards.length) cards[at].go(); }
-  function begin(){ if(S.name!=="start") return; if(ac&&ac.state!=="running") ac.resume(); KidsSound.unlock(); start.hidden=true; S={name:"wait"}; var t=Date.now(); (function w(){ if(ready>=CLIPS.length||Date.now()-t>6000) home(true); else setTimeout(w,100); })(); }
+  function begin(){ if(S.name!=="start") return; if(ac&&ac.state!=="running") ac.resume(); KidsSound.unlock(); start.hidden=true; S={name:"wait"}; var t=Date.now(); (function w(){ var w8=Date.now()-t; if((ready>=CLIPS.length&&(!ac||ac.state==="running"||w8>2500))||w8>6000) home(true); else setTimeout(w,100); })(); }
   function enter(){ try{ history.pushState({g:1},""); }catch(e){} }
   function inGame(){ return S.name!=="home"&&S.name!=="start"&&S.name!=="wait"; }
   window.addEventListener("popstate",function(){ if(inGame()) home(); });
