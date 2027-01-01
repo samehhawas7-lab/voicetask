@@ -381,6 +381,10 @@
   function realSpeech(t){ t=String(t||"").trim(); return /[\u0621-\u064Aa-zA-Z0-9٠-٩]/.test(t) && !/اشتركوا? في القناة|نانسي قنقر|شكرا على المشاهدة|ترجمة وتدقيق/.test(t) ? t : ""; }
 
   // ---------- الاتصال ----------
+  // رصيد OpenAI خلص: إعادة المحاولة مش هتفيد، لازم بابا يشحن
+  function noCredit(t){ return /insufficient_quota|credit_balance|billing|no credits/i.test(String(t||"")); }
+  function outOfCredit(){ end("بندق محتاج شحن 🔋 نادي بابا!","no credit"); }
+  function refused(r,kind){ return r.text().catch(function(){ return ""; }).then(function(t){ throw noCredit(t)?fail("credit","no credit"):fail(kind,kind+" "+r.status); }); }
   function fail(kind,detail){ var e=new Error(detail||kind); e.kind=kind; return e; }
   function send(c,o){ if(c.dc&&c.dc.readyState==="open") c.dc.send(JSON.stringify(o)); }
   function setBtn(on){ callBtn.textContent=on?"✖ اقفل":"📞 كلّم بندق"; callBtn.setAttribute("aria-pressed",on?"true":"false"); }
@@ -417,7 +421,7 @@
     })
     .then(function(r){
       if(r.status===401) throw fail("code");
-      if(!r.ok) throw fail("token","token "+r.status);
+      if(!r.ok) return refused(r,"token");
       return r.json();
     })
     .then(function(j){
@@ -445,12 +449,13 @@
     .then(function(){ alive();
       return fetch(CALLS,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/sdp"},body:c.pc.localDescription.sdp});
     })
-    .then(function(r){ if(!r.ok) throw fail("call","call "+r.status); return r.text(); })
+    .then(function(r){ return r.ok?r.text():refused(r,"call"); })
     .then(function(sdp){ alive(); return c.pc.setRemoteDescription({type:"answer",sdp:sdp}); })
     .catch(function(e){
       if(!mine()) return;
       if(e.kind==="code"){ end("","bad code"); setCode(""); askCode("الرمز مش مظبوط، اكتبه تاني."); }
       else if(e.kind==="mic"){ micProblem(e.mic); }
+      else if(e.kind==="credit") outOfCredit();
       else drop(c,e.message);
     });
   }
@@ -890,7 +895,7 @@
         c.busy=false; keepSaid(c); flushTurns(c);
         if(r.status==="failed"){
           var er=(r.status_details&&r.status_details.error)||{}, code=er.code||er.type||"";
-          if(/quota|billing/.test(code)) end("بندق تعبان شوية، جرّب كمان شوية 💛","failed "+code);
+          if(noCredit([er.code,er.type,er.message].join(" "))) outOfCredit();
           else { // غلطة عابرة: نفضل على الخط ويحاول تاني
             setRobot("listen"); dbgln("failed "+code); note("رد فشل: "+(code||"?")); c.ask=false;
             if(++c.fails<=3) setTimeout(function(){ if(call===c&&c.live&&!c.busy) respond(c); },c.fails*2500);
@@ -940,7 +945,8 @@
 
   // آخر الوقفات وأسبابها، بتظهر في صفحة بابا
   var WHY={button:"حد داس الزرار الأحمر",silent:"محدش اتكلم 5 دقايق",hidden:"الصفحة اتقفلت أو الشاشة نامت أكتر من نص دقيقة",pagehide:"الصفحة اتقفلت",
-    "max time":"المكالمة وصلت ساعة","day limit":"وقت اللعب النهارده خلص"};
+    "max time":"المكالمة وصلت ساعة","day limit":"وقت اللعب النهارده خلص",
+    "no credit":"⚠️ رصيد OpenAI خلص. اشحنه من platform.openai.com ← Billing","call 429":"OpenAI مشغولة أو الطلبات كتير. استنى دقيقة وجرّب"};
   function notes(){ try{ var n=JSON.parse(localStorage.getItem("kids_notes")); if(Array.isArray(n)) return n; }catch(e){} return []; }
   function note(t){ try{ localStorage.setItem("kids_notes",JSON.stringify(notes().concat({at:Date.now(),t:t}).slice(-8))); }catch(e){} }
 
@@ -1001,7 +1007,7 @@
     window.history.replaceState(null,"",location.pathname);
   }
 
-  setRobot("idle"); paintLesson(); dbgln("ready live v11");
+  setRobot("idle"); paintLesson(); dbgln("ready live v12");
 })();
 </script>
 </body>
