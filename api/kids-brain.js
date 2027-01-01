@@ -13,6 +13,7 @@
 // ============================================================
 "use strict";
 
+var auth = require("./_kids-auth.js");
 var MAX_BYTES = 8 * 1024 * 1024; // حد حجم الطلب
 var CHAT_MODEL = "gpt-4o-mini";          // احتياطي لو Claude ما ردّش
 var CLAUDE_MODEL = "claude-haiku-5-5";    // عقل الرد: أحدث Haiku — سريع عشان المحادثة تبقى فورية
@@ -97,6 +98,8 @@ module.exports = async function(req,res){
   if(req.method==="OPTIONS"){ res.statusCode=204; return res.end(); }
   var send=function(status,obj){ res.statusCode=status; res.setHeader("Content-Type","application/json; charset=utf-8"); res.end(JSON.stringify(obj)); };
   if(req.method!=="POST") return send(405,{error:"method"});
+  var denied=auth(req);
+  if(denied) return send(denied,{error:"unauthorized"});
 
   var KEY=process.env.OPENAI_API_KEY;
   if(!KEY) return send(503,{need_key:true, error:"no_key"});

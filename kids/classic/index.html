@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b3a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بندق">
+<title>بندق 🤖 صاحب محمد</title>
+<style>
+  :root{
+    --body:#3a9ef0; --body-d:#2479d6; --head:#5cb4ff;
+    --arm:#ff9a3d; --arm-d:#f5892a; --leg:#9b6cff; --leg-d:#8456f0;
+    --hand:#ffd24d; --foot:#ffd24d;
+    --screen:#0e2230; --num:#8ff0c9;
+    --eye:#aef4ff; --eye-glow:#d6fbff;
+    --warm:#ffd24d; --accent:#ff8a5b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;
+    font-family:"SF Arabic","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,"Segoe UI",Tahoma,sans-serif;
+    color:#20343f;
+    background:radial-gradient(130% 100% at 50% 18%, #ffe9a8 0%, #bdeeff 45%, #cdefd6 100%);}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);cursor:pointer}
+
+  .stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;width:100%}
+  .robot{width:min(96vw,620px);max-height:82vh;transition:transform .3s;z-index:2}
+  .robot.listen{animation:lean 1.2s ease-in-out infinite}
+  .robot.think{animation:tilt 1s ease-in-out infinite}
+  .robot.talk .mouth{animation:talk .28s ease-in-out infinite}
+  .robot.talk .eye,.robot.listen .eye{filter:drop-shadow(0 0 16px var(--eye-glow))}
+  @keyframes lean{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  @keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+  @keyframes talk{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  .eye{transform-origin:center;animation:blink 4.5s infinite}
+  .breathe{transform-origin:center bottom;animation:breathe 3.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.01)}}
+
+  /* الإيدين والرجلين ثابتين؛ الإيدين بس بتتحرك وهو بيتكلّم زي البشر */
+  .armL,.armR{transform-box:fill-box;transform-origin:top center}
+  .robot.talk .armL{animation:gestL .8s ease-in-out infinite}
+  .robot.talk .armR{animation:gestR .8s ease-in-out infinite}
+  @keyframes gestL{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-17deg)}}
+  @keyframes gestR{0%,100%{transform:rotate(3deg)}50%{transform:rotate(17deg)}}
+
+  .halo{position:absolute;width:min(92vw,560px);height:min(92vw,560px);border-radius:50%;
+    border:8px solid rgba(255,138,91,.5);z-index:1;animation:halo 1.6s ease-out infinite}
+  .halo.off{display:none}
+  @keyframes halo{0%{transform:scale(.72);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+
+  .bubble{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+    max-width:92%;min-height:20px;background:rgba(255,255,255,.96);border-radius:24px;padding:14px 20px;
+    box-shadow:0 12px 34px rgba(20,60,40,.16);text-align:center;z-index:5;
+    font-size:clamp(20px,5vw,30px);font-weight:800;color:#223;line-height:1.5}
+  .bubble .heard{display:block;font-size:.6em;color:#8aa;font-weight:600;margin-bottom:4px}
+  .bubble.empty{background:rgba(255,255,255,.74);font-weight:700;color:#256b4d}
+
+  .status{z-index:5;font-size:clamp(16px,4.4vw,22px);font-weight:800;color:#16513a;margin-bottom:2px;min-height:26px;text-align:center}
+  .dbg{z-index:5;font-size:11px;opacity:.5;direction:ltr;min-height:14px;text-align:center}
+
+  .overlay{position:fixed;inset:0;z-index:20;background:rgba(20,50,35,.94);color:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center}
+  .overlay h2{margin:0;font-size:clamp(22px,6vw,30px)}
+  .overlay p{margin:0;font-size:clamp(15px,4vw,19px);max-width:460px;line-height:1.7;color:#d9efe2}
+  .overlay button{border:none;border-radius:20px;padding:18px 34px;font-size:22px;font-weight:800;
+    color:#1b4d33;background:var(--warm);box-shadow:0 8px 0 #d9a93e}
+  .overlay .big{font-size:64px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bubble empty" id="bubble">أنا بندق 🤖 دوس عليّا وكلّمني!</div>
+
+  <div class="stage">
+    <div class="halo" id="halo"></div>
+    <!-- بندق: روبوت أصلي ملوّن، بعيون تنوّر، إيدين ورجلين بيتحركوا، وشاشة في بطنه -->
+    <svg class="robot" id="robot" viewBox="0 0 220 300" aria-hidden="true">
+      <g class="breathe">
+        <!-- الرجلين -->
+        <g class="legL"><rect x="78" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="88" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <g class="legR"><rect x="122" y="250" width="20" height="30" rx="10" fill="var(--leg)"/><ellipse cx="132" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <!-- الإيدين -->
+        <g class="armL">
+          <rect x="40" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="40" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="41" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="45.6" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="50.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="54.8" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
+        <g class="armR">
+          <rect x="162" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="162" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="161.6" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="166.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="170.8" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="175.4" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
+        <!-- الأنتينا -->
+        <line x1="110" y1="44" x2="110" y2="18" stroke="#2fb89f" stroke-width="5" stroke-linecap="round"/>
+        <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="#3fae6a"/>
+        <circle cx="110" cy="16" r="6" fill="var(--warm)"/>
+        <!-- الجسم -->
+        <rect x="54" y="150" width="112" height="108" rx="30" fill="var(--body)" stroke="var(--body-d)" stroke-width="3"/>
+        <!-- شاشة البطن -->
+        <rect x="66" y="162" width="88" height="80" rx="12" fill="var(--screen)" stroke="var(--body-d)" stroke-width="2"/>
+        <text id="bellyNum" x="110" y="192" text-anchor="middle" font-size="30" font-weight="900" fill="var(--num)"></text>
+        <g id="bellyItems"></g>
+        <!-- الراس -->
+        <rect x="50" y="40" width="120" height="104" rx="40" fill="var(--head)" stroke="var(--body-d)" stroke-width="3"/>
+        <rect x="62" y="58" width="96" height="74" rx="28" fill="#1b2730"/>
+        <circle class="eye" cx="90" cy="94" r="14" fill="var(--eye)"/>
+        <circle class="eye" cx="130" cy="94" r="14" fill="var(--eye)"/>
+        <rect class="mouth" x="94" y="116" width="32" height="8" rx="4" fill="var(--eye)" style="transform-origin:110px 120px"/>
+        <circle cx="72" cy="112" r="7" fill="#ff9bb0" opacity=".8"/>
+        <circle cx="148" cy="112" r="7" fill="#ff9bb0" opacity=".8"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="status" id="status">دوس على بندق وكلّمه 👆</div>
+  <div class="dbg" id="dbg"></div>
+  <button id="talk" hidden></button>
+</div>
+
+<div class="overlay" id="micOverlay" hidden>
+  <div class="big">🎤</div>
+  <h2 id="ovTitle">نحتاج الميكروفون</h2>
+  <p id="ovMsg">عشان محمد يكلّم بندق، اسمح باستخدام الميكروفون.</p>
+  <button id="ovBtn">تمام، جرّب</button>
+</div>
+
+<audio id="player" playsinline></audio>
+
+<script>
+(function(){
+  "use strict";
+  var API = "/api/kids-brain";
+  // نفس الرمز اللي بيتكتب في الصفحة الأساسية؛ من غيره نرجّعه هناك يكتبه
+  function callBrain(o){
+    var code=""; try{ code=localStorage.getItem("kids_access_code")||""; }catch(e){}
+    return fetch(API,{method:"POST",headers:{"Content-Type":"application/json","x-kids-code":encodeURIComponent(code)},body:o.body})
+      .then(function(r){ if(r.status===401){ location.replace("/kids/"); return new Promise(function(){}); } return r; });
+  }
+  var bubble=document.getElementById("bubble"),
+      status=document.getElementById("status"),
+      dbg=document.getElementById("dbg"),
+      robot=document.getElementById("robot"),
+      halo=document.getElementById("halo"),
+      player=document.getElementById("player"),
+      appEl=document.getElementById("app"),
+      bellyNum=document.getElementById("bellyNum"),
+      bellyItems=document.getElementById("bellyItems"),
+      ov=document.getElementById("micOverlay"),
+      ovTitle=document.getElementById("ovTitle"),
+      ovMsg=document.getElementById("ovMsg"),
+      ovBtn=document.getElementById("ovBtn");
+
+  var REC_MS=6000;      // أقصى وقت تسجيل
+  var MIN_REC=1300;     // ما يقفلش قبل كده
+  var QUIET_MS=1100;    // أول ما يسكت شوية ياخد الدور بسرعة
+  var history=[];
+  var stream=null, rec=null, chunks=[], recording=false, busy=false;
+  var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
+  var convo=false, nextListen=false, emptyCount=0, greeted=false; // محادثة مستمرة: دوسة تفتح ودوسة توقف
+  var actx=null, boostGain=null; // مضخّم صوت عشان صوت عالي
+
+  function setRobot(mode){
+    robot.setAttribute("class","robot"+(mode&&mode!=="idle"?(" "+mode):""));
+    if(halo) halo.className="halo"+(mode==="idle"?"":" off");
+  }
+  function say(txt,heard){
+    bubble.className="bubble";
+    bubble.innerHTML=(heard?('<span class="heard">قلت: '+esc(heard)+'</span>'):'')+esc(txt);
+  }
+  function esc(s){return String(s==null?"":s).replace(/[&<>]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;"})[c];});}
+  function setStatus(t){status.textContent=t||"";}
+  function dbgln(t){ try{ if(dbg) dbg.textContent="• "+t; }catch(e){} }
+  // مضخّم صوت: نعدّي صوت بندق على GainNode عشان يطلع عالي فوق حد الجهاز
+  function setupBoost(){
+    try{
+      if(actx) return;
+      actx=new (window.AudioContext||window.webkitAudioContext)();
+      var srcNode=actx.createMediaElementSource(player);
+      boostGain=actx.createGain(); boostGain.gain.value=3.0;
+      srcNode.connect(boostGain); boostGain.connect(actx.destination);
+    }catch(e){ dbgln("boost off "+(e&&e.message||"")); }
+  }
+
+  // شاشة البطن: الرقم بالعربي + عدده تفاحات
+  function toAr(n){var m={"0":"٠","1":"١","2":"٢","3":"٣","4":"٤","5":"٥","6":"٦","7":"٧","8":"٨","9":"٩"};
+    return String(n).replace(/[0-9]/g,function(d){return m[d];});}
+  function showBelly(n){
+    if(n==null||n!==n) return;
+    bellyNum.textContent=toAr(n);
+    while(bellyItems.firstChild) bellyItems.removeChild(bellyItems.firstChild);
+    var NS="http://www.w3.org/2000/svg", cols=[78,94,110,126,142], y0=214, y1=230;
+    for(var i=0;i<n && i<10;i++){
+      var t=document.createElementNS(NS,"text"), col=i%5, row=Math.floor(i/5);
+      t.setAttribute("x",cols[col]); t.setAttribute("y",row===0?y0:y1);
+      t.setAttribute("text-anchor","middle"); t.setAttribute("font-size","13");
+      t.textContent="🍎"; bellyItems.appendChild(t);
+    }
+  }
+
+  function getMic(){
+    if(stream) return Promise.resolve(stream);
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+      return Promise.reject(new Error("no-getusermedia"));
+    return navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){stream=s;return s;});
+  }
+  function pickMime(){
+    if(!window.MediaRecorder) return "";
+    var opts=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/mpeg",""];
+    for(var i=0;i<opts.length;i++){ if(opts[i]===""||MediaRecorder.isTypeSupported(opts[i])) return opts[i]; }
+    return "";
+  }
+
+  function startRec(){
+    if(recording||busy) return;
+    if(!window.MediaRecorder){ dbgln("no MediaRecorder"); micProblem(new Error("no-getusermedia")); return; }
+    getMic().then(function(s){
+      var mime=pickMime(); chunks=[];
+      try{ rec = mime?new MediaRecorder(s,{mimeType:mime}):new MediaRecorder(s);}catch(e){ rec=new MediaRecorder(s);}
+      rec.ondataavailable=function(e){ if(e.data&&e.data.size>0) chunks.push(e.data); };
+      rec.onstop=function(){ finish(); };
+      sending=false;
+      try{ rec.start(1000); }catch(e){ try{rec.start();}catch(e2){} }
+      recording=true;
+      dbgln("recording "+((rec&&rec.mimeType)||"?"));
+      setRobot("listen");
+      var left=Math.round(REC_MS/1000);
+      setStatus("أنا بسمعك... "+left+" 👂");
+      countTimer=setInterval(function(){ left--; if(left>0) setStatus("أنا بسمعك... "+left+" 👂"); },1000);
+      startMeter(s);
+      maxTimer=setTimeout(function(){ stopRec(); }, REC_MS);
+    }).catch(function(err){ micProblem(err); });
+  }
+  function stopRec(){
+    if(!recording) return;
+    recording=false;
+    try{ if(rec){ try{ rec.requestData && rec.requestData(); }catch(e){} if(rec.state!=="inactive") rec.stop(); } }catch(e){}
+    setTimeout(finish, 700);
+  }
+  function finish(){
+    if(sending) return; sending=true;
+    cleanupMeter(); handleClip();
+  }
+  function startMeter(s){
+    try{
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.resume) try{audioCtx.resume();}catch(e){}
+      var src=audioCtx.createMediaStreamSource(s);
+      var an=audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
+      var data=new Uint8Array(an.frequencyBinCount), spoke=false, quietSince=0, startT=Date.now();
+      (function tick(){
+        if(!recording) return;
+        an.getByteTimeDomainData(data);
+        var sum=0; for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
+        var rms=Math.sqrt(sum/data.length), now=Date.now();
+        if(rms>0.05){ spoke=true; quietSince=0; }
+        else if(spoke && (now-startT)>MIN_REC){ if(!quietSince) quietSince=now; else if(now-quietSince>QUIET_MS){ stopRec(); return; } }
+        rafId=requestAnimationFrame(tick);
+      })();
+    }catch(e){}
+  }
+  function cleanupMeter(){
+    if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
+    if(countTimer){clearInterval(countTimer);countTimer=null;}
+    if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+    if(audioCtx){try{audioCtx.close();}catch(e){} audioCtx=null;}
+  }
+
+  function relisten(ms){ setTimeout(function(){ if(convo && !recording && !busy) startRec(); }, ms||900); }
+
+  function handleClip(){
+    var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
+    dbgln("clip "+blob.size+"b");
+    if(blob.size<1200){
+      if(convo){ noHeard(); return; }
+      nextListen=false; setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); setRobot("idle"); return;
+    }
+    busy=true; setRobot("think"); setStatus("بفكّر... 🤔");
+    var fr=new FileReader();
+    fr.onload=function(){ sendToBrain(fr.result); };
+    fr.readAsDataURL(blob);
+  }
+
+  function sendToBrain(dataUrl){
+    callBrain({
+      body:JSON.stringify({audio:dataUrl, history:history.slice(-8)})})
+    .then(function(r){return r.json().then(function(j){j.__status=r.status;return j;});})
+    .then(function(j){
+      busy=false; nextListen=false;
+      var heardTxt = j && j.heard && (""+j.heard).trim();
+      dbgln("srv "+(j.__status||"?")+" heard:"+(heardTxt||"-")+(j.by?(" by:"+j.by):"")+(j.serr?(" "+j.serr):""));
+      if(j.__status===503||j.need_key){
+        convo=false; setRobot("idle"); say("أنا لسه بجهّز صوتي! 💛"); setStatus("دوس وكلّمني"); return;
+      }
+      if(!j){ convo=false; setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
+
+      if(!heardTxt){
+        if(convo){ noHeard(); return; }
+        setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return;
+      }
+
+      // سمع كلام حقيقي من محمد
+      emptyCount=0;
+      history.push({role:"user",content:j.heard});
+      if(j.reply) history.push({role:"assistant",content:j.reply});
+      if(j.num!=null) showBelly(j.num);
+      say(j.reply||"...", j.heard);
+      nextListen = !!convo; // نفضل في المحادثة لحد ما يدوس تاني
+      setStatus(nextListen?"اتكلّم تاني، أنا سامعك 👂":"دوس عليّا وكلّمني تاني!");
+      if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
+    })
+    .catch(function(err){
+      busy=false; convo=false; nextListen=false; setRobot("idle");
+      dbgln("net err "+(err&&err.message||""));
+      setStatus("النت مش شغّال؟ دوس تاني 🙂");
+    });
+  }
+
+  function afterSpeak(){
+    if(convo && nextListen){ nextListen=false; relisten(900); }
+  }
+  // بندق يسلّم بصوته أول ما تدوس (من غير تسجيل) عشان نتأكد الصوت شغّال، وبعدين يسمع
+  function greet(){
+    busy=true; setRobot("think"); setStatus("لحظة... 🤖"); dbgln("greet");
+    callBrain({
+      body:JSON.stringify({history:[], greet:true})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      busy=false;
+      if(j && j.reply){
+        history.push({role:"assistant",content:j.reply});
+        if(j.num!=null) showBelly(j.num);
+        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
+      } else { startRec(); }
+    })
+    .catch(function(){ busy=false; if(convo) startRec(); });
+  }
+  // لو بندق ما سمعش محمد: يكمّل الدرس بنفسه (مش يعيد الترحيب)، ويوقف بلطف بعد كذا مرة
+  function noHeard(){
+    if(!convo){ setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return; }
+    emptyCount++;
+    if(emptyCount>=3){ convo=false; nextListen=false; setRobot("idle"); say("لو عايز تكمّل دوس عليّا 🙂"); setStatus("دوس عليّا وكلّمني"); return; }
+    nudge();
+  }
+  function nudge(){
+    busy=true; setRobot("think"); setStatus("بفكّر... 🤔"); dbgln("nudge "+emptyCount);
+    callBrain({
+      body:JSON.stringify({history:history.slice(-8), nudge:true})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      busy=false;
+      if(j && j.reply){
+        history.push({role:"assistant",content:j.reply});
+        if(j.num!=null) showBelly(j.num);
+        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
+      } else { relisten(900); }
+    })
+    .catch(function(){ busy=false; relisten(900); });
+  }
+  function speakUrl(url, txt){
+    setRobot("talk");
+    try{ player.pause(); }catch(_){}
+    try{ player.src=url; player.currentTime=0; }catch(_){}
+    player.muted=false; player.volume=1;
+    try{ if(actx&&actx.resume) actx.resume(); }catch(_){}
+    player.onplaying=function(){ dbgln("spk ok"); };
+    player.onended=function(){ player.onended=null; player.onerror=null; setRobot("idle"); afterSpeak(); };
+    player.onerror=function(){ player.onended=null; player.onerror=null; dbgln("spk err→tts"); speakTTS(txt); };
+    var p=player.play();
+    if(p&&p.then){ p.then(function(){}).catch(function(e){ player.onended=null; player.onerror=null; dbgln("spk blocked→tts "+(e&&e.name||"")); speakTTS(txt); }); }
+  }
+  function speakTTS(txt){
+    if(!("speechSynthesis" in window)||!txt){ setRobot("idle"); afterSpeak(); return; }
+    try{
+      var u=new SpeechSynthesisUtterance(txt); u.lang="ar-EG"; u.rate=.95; u.pitch=1.15;
+      u.onend=function(){ setRobot("idle"); afterSpeak(); };
+      setRobot("talk"); speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }catch(e){ setRobot("idle"); afterSpeak(); }
+  }
+
+  function micProblem(err){
+    recording=false; convo=false; nextListen=false; setRobot("idle"); cleanupMeter();
+    var m=(err&&err.name)||String(err&&err.message||err);
+    dbgln("mic FAIL "+m);
+    ov.hidden=false;
+    if(m==="NotAllowedError"||m==="SecurityError"){
+      ovTitle.textContent="محتاجين إذن الميكروفون";
+      ovMsg.innerHTML="اضغط «اسمح/Allow» لما المتصفّح يسأل.<br>لو رفضت قبل كده: افتح إعدادات المتصفّح واسمح بالميكروفون لهذه الصفحة.";
+    } else if(m==="NotFoundError"||m==="no-getusermedia"||m==="NotReadableError"){
+      ovTitle.textContent="مفيش ميكروفون هنا";
+      ovMsg.innerHTML="الجهاز ده مش بيدّي ميكروفون للتطبيق.<br>جرّب تفتح الصفحة على <b>التابلت</b> أو <b>الموبايل</b>.";
+    } else {
+      ovTitle.textContent="في مشكلة بسيطة بالميكروفون";
+      ovMsg.textContent="جرّب تاني، ولو استمرت افتح الصفحة على التابلت أو الموبايل.";
+    }
+    ovBtn.textContent="جرّب تاني";
+  }
+  ovBtn.addEventListener("click",function(e){
+    e.stopPropagation(); ov.hidden=true;
+    getMic().then(function(){ setStatus("تمام! دوس على بندق وكلّمه 🎤"); }).catch(function(e){ micProblem(e); });
+  });
+
+  // الشاشة كلها / بندق هو زر الكلام: دوسة تفتح المحادثة، ودوسة توقفها
+  function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap");
+    if(recording){ convo=false; stopRec(); setStatus("تمام، دوس عليّا تاني لما تحب 🙂"); return; }
+    if(busy){ convo=false; nextListen=false; try{player.pause();}catch(_){} try{speechSynthesis.cancel();}catch(_){} setRobot("idle"); setStatus("دوس على بندق وكلّمه 👆"); return; }
+    convo=true; emptyCount=0;
+    if(!greeted){ greeted=true; greet(); return; } // أول دوسة: بندق يسلّم بصوته
+    startRec();
+  }
+  appEl.addEventListener("click", toggleRec);
+  document.addEventListener("keydown",function(e){ if(e.repeat) return; if(e.key==="Enter"||e.keyCode===13){ toggleRec(); } });
+
+  document.addEventListener("pointerdown",function once(){ setupBoost(); try{if(actx&&actx.resume)actx.resume();}catch(e){} try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
+
+  dbgln("ready classic v18 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+})();
+</script>
+</body>
+</html>

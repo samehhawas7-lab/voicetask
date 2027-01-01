@@ -4,7 +4,7 @@
 // المتصفّح بيستخدمها عشان يتكلّم مباشرة مع الصوت اللحظي (WebRTC)
 // ============================================================
 "use strict";
-var crypto = require("crypto");
+var auth = require("./_kids-auth.js");
 
 var REALTIME_MODEL = "gpt-realtime-2.1";
 var VOICE = "marin";
@@ -28,12 +28,8 @@ module.exports = async function(req,res){
   var send=function(s,o){ res.statusCode=s; res.setHeader("Content-Type","application/json; charset=utf-8"); res.end(JSON.stringify(o)); };
   if(req.method!=="POST") return send(405,{error:"method"});
 
-  // مقفول افتراضياً: من غير KIDS_ACCESS_CODE في إعدادات Vercel مفيش تذاكر بتطلع
-  var CODE=process.env.KIDS_ACCESS_CODE;
-  if(!CODE) return send(503,{error:"disabled"});
-  var hdr=String(req.headers["x-kids-code"]||""); try{ hdr=decodeURIComponent(hdr); }catch(e){}
-  var given=Buffer.from(hdr), want=Buffer.from(CODE);
-  if(given.length!==want.length || !crypto.timingSafeEqual(given,want)) return send(401,{error:"unauthorized"});
+  var denied=auth(req);
+  if(denied) return send(denied,{error:"unauthorized"});
 
   var KEY=process.env.OPENAI_API_KEY;
   if(!KEY) return send(503,{need_key:true});
