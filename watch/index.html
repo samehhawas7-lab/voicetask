@@ -200,11 +200,15 @@ html.tv .msg b{font-size:2.2vw}
 html.tv .msg .tech{font-size:1.1vw}
 html.tv .spinner{width:5vw;height:5vw}
 html.tv .toast{font-size:1.8vw;padding:1vw 2vw;bottom:6vh;border-radius:1vw}
+/* المتصفح القديم يحسب مكان المربع مرة واحدة عند فتحه، فنوسّطه نحن ليبقى وسط الشاشة مهما كبر */
+html.tv dialog[open]{position:fixed;top:50%;bottom:auto;margin-top:0;margin-bottom:0;transform:translateY(-50%);max-height:96vh;overflow-y:auto}
+html.tv #dlgHelp .dlg{padding:2vh 2.5vw}
+html.tv #dlgHelp .keys{font-size:1.3vw;line-height:1.35;grid-row-gap:.3vh;margin:0}
 html.tv dialog{width:70vw;width:min(70vw,1100px);font-size:1.5vw}
 html.tv #dlgGuide{width:80vw}
 /* مربع ربط الجوال يسعه الشاشة كاملاً بأزراره */
 html.tv #dlgLink .dlg{padding:3vh 2.5vw}
-html.tv #dlgLink #lkQr{width:38vh!important;margin:1vh auto!important}
+html.tv #dlgLink #lkQr{width:38vh!important;height:38vh;margin:1vh auto!important}
 html.tv #dlgLink #lkCode{font-size:2.2vw!important}
 /* «اختر قناة» في الجزء الظاهر من الشاشة، لا خلف القائمة */
 html.tv .app.full.listopen .overlay{right:40vw}
