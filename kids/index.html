@@ -130,10 +130,10 @@
     </svg>
   </div>
 
-  <div class="bubble empty" id="bubble">أنا صاحبك الروبوت! اضغط الزر وقول لي: مرحبا! 👋</div>
+  <div class="bubble empty" id="bubble">أنا صاحبك الروبوت! دوس الزر وقول لي: مرحبا! 👋</div>
 
   <div class="controls">
-    <button class="talkbtn" id="talk">🎤 اضغط وكلّمني</button>
+    <button class="talkbtn" id="talk">🎤 دوس واتكلّم</button>
     <div class="hint" id="hint"></div>
   </div>
 </div>
@@ -167,6 +167,7 @@
 
   var history=[]; // [{role, content}]
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
+  var maxTimer=null, rafId=null, audioCtx=null;
 
   function setRobot(mode){ // idle|listen|think|talk
     robot.className="robot"+(mode&&mode!=="idle"?(" "+mode):"");
@@ -199,18 +200,44 @@
       var mime=pickMime(); chunks=[];
       try{ rec = mime?new MediaRecorder(s,{mimeType:mime}):new MediaRecorder(s);}catch(e){ rec=new MediaRecorder(s);}
       rec.ondataavailable=function(e){ if(e.data&&e.data.size>0) chunks.push(e.data); };
-      rec.onstop=function(){ handleClip(); };
+      rec.onstop=function(){ cleanupMeter(); handleClip(); };
       rec.start();
       recording=true;
-      talk.classList.add("rec"); talk.textContent="🔴 بتكلّم... سيب الزر خلاص";
-      setRobot("listen"); setHint("أنا بسمعك..."); subtitle.textContent="أنا بسمعك يا بطل 👂";
+      talk.classList.add("rec"); talk.textContent="🔴 بسمعك... دوس لما تخلّص";
+      setRobot("listen"); setHint("اتكلّم يا بطل..."); subtitle.textContent="أنا بسمعك 👂";
+      startMeter(s);
+      maxTimer=setTimeout(function(){ stopRec(); }, 10000); // أمان: أقصى ١٠ ثوانٍ
     }).catch(function(err){ micProblem(err); });
   }
   function stopRec(){
     if(!recording) return;
     recording=false;
-    talk.classList.remove("rec"); talk.textContent="🎤 اضغط وكلّمني";
+    talk.classList.remove("rec"); talk.textContent="🎤 دوس واتكلّم";
     try{ rec && rec.state!=="inactive" && rec.stop(); }catch(e){}
+  }
+  // يوقف التسجيل لوحده بعد سكوت الطفل (عشان مايحتاجش يمسك الزر)
+  function startMeter(s){
+    try{
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.resume) try{audioCtx.resume();}catch(e){}
+      var src=audioCtx.createMediaStreamSource(s);
+      var an=audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
+      var data=new Uint8Array(an.frequencyBinCount), spoke=false, quietSince=0;
+      (function tick(){
+        if(!recording) return;
+        an.getByteTimeDomainData(data);
+        var sum=0; for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
+        var rms=Math.sqrt(sum/data.length), now=Date.now();
+        if(rms>0.045){ spoke=true; quietSince=0; }
+        else if(spoke){ if(!quietSince) quietSince=now; else if(now-quietSince>1400){ stopRec(); return; } }
+        rafId=requestAnimationFrame(tick);
+      })();
+    }catch(e){}
+  }
+  function cleanupMeter(){
+    if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
+    if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+    if(audioCtx){try{audioCtx.close();}catch(e){} audioCtx=null;}
   }
 
   function handleClip(){
@@ -284,24 +311,19 @@
     getMic().then(function(){ setHint("تمام! اضغط الزر وكلّمني 🎤"); }).catch(function(e){ micProblem(e); });
   });
 
-  // ---- button: press & hold ----
-  talk.addEventListener("pointerdown",function(e){ e.preventDefault(); startRec(); });
-  talk.addEventListener("pointerup",function(e){ e.preventDefault(); stopRec(); });
-  talk.addEventListener("pointercancel",function(){ stopRec(); });
-  talk.addEventListener("pointerleave",function(){ if(recording) stopRec(); });
-  // keyboard/remote: Enter/OK toggles
+  // ---- button: one tap to start, it stops by itself (or tap again) ----
+  function toggleRec(e){ if(e){e.preventDefault();} if(busy) return; if(recording) stopRec(); else startRec(); }
+  talk.addEventListener("click", toggleRec);
+  // keyboard / TV remote OK
   document.addEventListener("keydown",function(e){
     if(e.repeat) return;
-    if(e.key==="Enter"||e.keyCode===13){ if(!recording) startRec(); }
-  });
-  document.addEventListener("keyup",function(e){
-    if(e.key==="Enter"||e.keyCode===13){ if(recording) stopRec(); }
+    if(e.key==="Enter"||e.keyCode===13){ toggleRec(); }
   });
 
   // warm the audio element on first touch (autoplay policy)
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  setHint("اضغط الزر مطوّل وانت بتتكلّم، وسيبه لما تخلص 🙂");
+  setHint("دوس الزر مرة، اتكلّم، وهو هيسمعك لوحده 🙂");
 })();
 </script>
 </body>
