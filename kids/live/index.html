@@ -132,7 +132,8 @@
   <div class="big">🎤</div>
   <h2 id="ovTitle">نحتاج الميكروفون</h2>
   <p id="ovMsg">عشان محمد يكلّم بندق، اسمح باستخدام الميكروفون.</p>
-  <button id="ovBtn">تمام، جرّب</button>
+  <button id="ovBtn">جرّب تاني</button>
+  <div class="dbg" id="ovWhy"></div>
 </div>
 
 <div class="overlay" id="codeOverlay" hidden>
@@ -159,7 +160,7 @@
   function $(id){return document.getElementById(id);}
   var bubble=$("bubble"), status=$("status"), dbg=$("dbg"), robot=$("robot"), halo=$("halo"), player=$("player"),
       bellyNum=$("bellyNum"), bellyItems=$("bellyItems"),
-      ov=$("micOverlay"), ovTitle=$("ovTitle"), ovMsg=$("ovMsg"), ovBtn=$("ovBtn"),
+      ov=$("micOverlay"), ovTitle=$("ovTitle"), ovMsg=$("ovMsg"), ovBtn=$("ovBtn"), ovWhy=$("ovWhy"),
       codeOv=$("codeOverlay"), codeForm=$("codeForm"), codeInput=$("codeInput"), codeMsg=$("codeMsg");
 
   var call=null; // المكالمة الحالية، أو null
@@ -217,7 +218,8 @@
     c.timers.push(setTimeout(function(){ if(call===c&&!c.live) end("بندق ما ردّش، دوس وجرّب تاني 🙂","timeout"); },CONNECT_MS));
     try{ var pp=player.play(); if(pp&&pp.catch) pp.catch(function(){}); }catch(e){}
 
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){ micProblem({name:"NotFoundError"}); return; }
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ micProblem({name:"browser-no-mic"}); return; }
+    if(!window.RTCPeerConnection){ micProblem({name:"browser-no-webrtc"}); return; }
     navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
     .catch(function(e){ throw Object.assign(fail("mic",e&&e.name),{mic:e}); })
     .then(function(s){
@@ -313,10 +315,14 @@
     if(m==="NotAllowedError"||m==="SecurityError"){
       ovTitle.textContent="محتاجين إذن الميكروفون";
       ovMsg.textContent="اضغط «اسمح/Allow» لما المتصفّح يسأل. لو رفضت قبل كده، اسمح بالميكروفون للصفحة دي من إعدادات المتصفّح.";
+    } else if(m==="browser-no-mic"||m==="browser-no-webrtc"){
+      ovTitle.textContent="المتصفّح ده مش بيدعم المكالمة";
+      ovMsg.textContent="افتح نفس الرابط في Safari على الآيفون والآيباد، أو Chrome على الأندرويد.";
     } else {
-      ovTitle.textContent="مفيش ميكروفون هنا";
-      ovMsg.textContent="جرّب تفتح الصفحة على التابلت أو الموبايل.";
+      ovTitle.textContent="الميكروفون مش واصل";
+      ovMsg.textContent="اقفل أي مكالمة أو تطبيق بيستخدم الميكروفون، واتأكد إن المتصفّح مسموح له بالميكروفون من إعدادات الجهاز. لو فضلت المشكلة، جرّب Safari أو Chrome.";
     }
+    ovWhy.textContent=m;
   }
 
   ovBtn.addEventListener("click",function(){ ov.hidden=true; start(); });
@@ -328,7 +334,7 @@
   document.addEventListener("visibilitychange",function(){ if(document.hidden) end("دوس عليّا وكلّمني! 🙂","hidden"); });
   window.addEventListener("pagehide",function(){ end("","pagehide"); });
 
-  setRobot("idle"); dbgln("ready live v1");
+  setRobot("idle"); dbgln("ready live v2");
 })();
 </script>
 </body>
