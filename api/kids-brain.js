@@ -89,7 +89,7 @@ module.exports = async function(req,res){
 
   try{
     // ١) سمع: تفريغ الصوت
-    var heard="";
+    var heard="", serr="";
     if(b.audio){
       var a=dataUrlToBuffer(b.audio);
       if(a && a.buf && a.buf.length>800){
@@ -97,11 +97,13 @@ module.exports = async function(req,res){
         fd.append("file", new Blob([a.buf],{type:a.mime}), "clip."+extFor(a.mime));
         fd.append("model", STT_MODEL);
         fd.append("language","ar");
+        fd.append("prompt","كلام طفل صغير بالعربي المصري عن الأرقام: واحد اتنين تلاتة أربعة خمسة ستة سبعة تمانية تسعة عشرة.");
         var sr=await fetch("https://api.openai.com/v1/audio/transcriptions",{
           method:"POST", headers:{Authorization:"Bearer "+KEY}, body:fd
         });
         if(sr.ok){ var sj=await sr.json(); heard=(sj.text||"").trim(); }
-      }
+        else { serr="stt "+sr.status; }
+      } else { serr="clip small "+((a&&a.buf&&a.buf.length)||0); }
     }
 
     // ٢) رد ذكي — Claude (أنثروبيك) أولاً، وإلا OpenAI كاحتياطي
@@ -151,7 +153,7 @@ module.exports = async function(req,res){
       }
     }catch(e){ /* لو فشل الصوت، الواجهة تنطق بصوت المتصفّح */ }
 
-    return send(200,{heard:heard, reply:reply, audio:audioUrl, num:num, by:by, cerr:cerr});
+    return send(200,{heard:heard, reply:reply, audio:audioUrl, num:num, by:by, cerr:cerr, serr:serr});
   }catch(e){
     return send(502,{error:"brain", detail:String(e&&e.message||e).slice(0,200)});
   }

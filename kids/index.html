@@ -145,11 +145,13 @@
       ovMsg=document.getElementById("ovMsg"),
       ovBtn=document.getElementById("ovBtn");
 
-  var REC_MS=5000;
+  var REC_MS=7000;      // وقت أطول عشان الطفل ياخد راحته
+  var MIN_REC=2000;     // ما يقفلش قبل ثانيتين
+  var QUIET_MS=1600;    // سكوت أطول قبل ما يقف
   var history=[];
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
   var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
-  var convo=false, nextListen=false, emptyCount=0; // محادثة مستمرة: دوسة تفتح ودوسة توقف
+  var convo=false, nextListen=false, emptyCount=0, greeted=false; // محادثة مستمرة: دوسة تفتح ودوسة توقف
 
   function setRobot(mode){
     robot.setAttribute("class","robot"+(mode&&mode!=="idle"?(" "+mode):""));
@@ -228,14 +230,14 @@
       if(audioCtx.resume) try{audioCtx.resume();}catch(e){}
       var src=audioCtx.createMediaStreamSource(s);
       var an=audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
-      var data=new Uint8Array(an.frequencyBinCount), spoke=false, quietSince=0;
+      var data=new Uint8Array(an.frequencyBinCount), spoke=false, quietSince=0, startT=Date.now();
       (function tick(){
         if(!recording) return;
         an.getByteTimeDomainData(data);
         var sum=0; for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
         var rms=Math.sqrt(sum/data.length), now=Date.now();
-        if(rms>0.045){ spoke=true; quietSince=0; }
-        else if(spoke){ if(!quietSince) quietSince=now; else if(now-quietSince>1200){ stopRec(); return; } }
+        if(rms>0.05){ spoke=true; quietSince=0; }
+        else if(spoke && (now-startT)>MIN_REC){ if(!quietSince) quietSince=now; else if(now-quietSince>QUIET_MS){ stopRec(); return; } }
         rafId=requestAnimationFrame(tick);
       })();
     }catch(e){}
@@ -247,7 +249,7 @@
     if(audioCtx){try{audioCtx.close();}catch(e){} audioCtx=null;}
   }
 
-  function relisten(ms){ setTimeout(function(){ if(convo && !recording && !busy) startRec(); }, ms||650); }
+  function relisten(ms){ setTimeout(function(){ if(convo && !recording && !busy) startRec(); }, ms||900); }
 
   function handleClip(){
     var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
@@ -273,12 +275,26 @@
     .then(function(r){return r.json().then(function(j){j.__status=r.status;return j;});})
     .then(function(j){
       busy=false; nextListen=false;
-      dbgln("srv "+(j.__status||"?")+" heard:"+(j.heard||"-")+(j.by?(" by:"+j.by):""));
+      var heardTxt = j && j.heard && (""+j.heard).trim();
+      dbgln("srv "+(j.__status||"?")+" heard:"+(heardTxt||"-")+(j.by?(" by:"+j.by):"")+(j.serr?(" "+j.serr):""));
       if(j.__status===503||j.need_key){
         convo=false; setRobot("idle"); say("أنا لسه بجهّز صوتي! 💛"); setStatus("دوس وكلّمني"); return;
       }
-      if(!j || (!j.reply && !j.heard)){ convo=false; setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
-      if(j.heard){ history.push({role:"user",content:j.heard}); emptyCount=0; }
+      if(!j){ convo=false; setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
+
+      if(!heardTxt){
+        // بندق ما سمعش كلام واضح: ما نعيدش الترحيب كل مرة، بس نسمع تاني بهدوء
+        if(convo){
+          emptyCount++;
+          if(emptyCount>=4){ convo=false; nextListen=false; setRobot("idle"); say("لو عايز تكمّل دوس عليّا 🙂"); setStatus("دوس عليّا وكلّمني"); return; }
+          setRobot("idle"); setStatus("قوللي يا محمد، أنا سامعك 👂"); relisten(800); return;
+        }
+        setRobot("idle"); setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); return;
+      }
+
+      // سمع كلام حقيقي من محمد
+      emptyCount=0;
+      history.push({role:"user",content:j.heard});
       if(j.reply) history.push({role:"assistant",content:j.reply});
       if(j.num!=null) showBelly(j.num);
       say(j.reply||"...", j.heard);
@@ -294,7 +310,24 @@
   }
 
   function afterSpeak(){
-    if(convo && nextListen){ nextListen=false; relisten(500); }
+    if(convo && nextListen){ nextListen=false; relisten(900); }
+  }
+  // بندق يسلّم بصوته أول ما تدوس (من غير تسجيل) عشان نتأكد الصوت شغّال، وبعدين يسمع
+  function greet(){
+    busy=true; setRobot("think"); setStatus("لحظة... 🤖"); dbgln("greet");
+    fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({history:[]})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      busy=false;
+      if(j && j.reply){
+        history.push({role:"assistant",content:j.reply});
+        if(j.num!=null) showBelly(j.num);
+        say(j.reply); nextListen=!!convo; setStatus("قوللي يا محمد، أنا سامعك 👂");
+        if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
+      } else { startRec(); }
+    })
+    .catch(function(){ busy=false; if(convo) startRec(); });
   }
   function speakUrl(url, txt){
     setRobot("talk");
@@ -342,14 +375,16 @@
   function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap");
     if(recording){ convo=false; stopRec(); setStatus("تمام، دوس عليّا تاني لما تحب 🙂"); return; }
     if(busy){ convo=false; nextListen=false; try{player.pause();}catch(_){} try{speechSynthesis.cancel();}catch(_){} setRobot("idle"); setStatus("دوس على بندق وكلّمه 👆"); return; }
-    convo=true; emptyCount=0; startRec();
+    convo=true; emptyCount=0;
+    if(!greeted){ greeted=true; greet(); return; } // أول دوسة: بندق يسلّم بصوته
+    startRec();
   }
   appEl.addEventListener("click", toggleRec);
   document.addEventListener("keydown",function(e){ if(e.repeat) return; if(e.key==="Enter"||e.keyCode===13){ toggleRec(); } });
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v11 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v12 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
