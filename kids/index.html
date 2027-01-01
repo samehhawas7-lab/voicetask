@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#1b3a2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="صاحب محمد">
-<title>صاحب محمد</title>
+<meta name="apple-mobile-web-app-title" content="نور">
+<title>نور 💡 صاحب محمد</title>
 <style>
   :root{
     --robot:#cfd8e0; --robot-d:#aab6c2; --eye:#7fe7ff; --eye-glow:#bff6ff;
@@ -66,7 +66,7 @@
 </head>
 <body>
 <div id="app">
-  <div class="bubble empty" id="bubble">دوس عليّا وكلّمني! 👋</div>
+  <div class="bubble empty" id="bubble">أنا نور 💡 دوس عليّا وكلّمني!</div>
 
   <div class="stage">
     <div class="halo" id="halo"></div>
@@ -299,7 +299,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v9 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v10 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
