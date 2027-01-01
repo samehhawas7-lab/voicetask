@@ -19,6 +19,15 @@ for (const f in SHA) {
 }
 const qcf = readJ("mushaf-pages.json").pages.filter((p) => p.mode === "qcf");
 for (const p of qcf) if (!fs.existsSync(path.join(src, "data", "qcf", p.font))) throw new Error("خطٌّ ناقص: " + p.font);
+// كلّ آيةٍ يجب أن تظهر في صفحتها: مصوَّرةً بأشكالها أو نصّاً، بلا ناقصٍ ولا مكرَّر
+{
+  const quran = readJ("quran.json").quran, ranges = readJ("pages.json"), at = new Map(quran.map((a, i) => [a.chapter * 1000 + a.verse, i]));
+  for (const p of qcf) {
+    const r = ranges[p.p - 1], want = quran.slice(at.get(r[0] * 1000 + r[1]), at.get(r[2] * 1000 + r[3]) + 1).map((a) => a.chapter + ":" + a.verse), got = [];
+    for (const l of p.lines) for (const g of l.g || []) { const k = g.s + ":" + g.a; if (got[got.length - 1] !== k) got.push(k); }
+    if (got.join() !== want.join()) throw new Error("آياتُ الصفحة " + p.p + " لا توافق المصحف");
+  }
+}
 
 let html = fs.readFileSync(path.join(src, "index.html"), "utf8");
 function swap(a, b) { if (html.split(a).length !== 2) throw new Error("موضعٌ غير منتظر (" + (html.split(a).length - 1) + "): " + a.slice(0, 60)); html = html.replace(a, () => b); }

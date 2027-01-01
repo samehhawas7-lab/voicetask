@@ -117,6 +117,12 @@ def main():
     last={}
     for a in quran: last[a["chapter"]]=max(last.get(a["chapter"],0), a["verse"])
 
+    # المصدر ينسب آخرَ آيةٍ في ٥٨٨ إليها وأشكالُها في خطّ ٥٨٩ (تبدأ من أوّل
+    # رمزٍ فيه) — فكانت المطففين ٣٥ لا تظهر في أيّ الصفحتين
+    for r,a in zip(rows,quran):
+        if (a["chapter"],a["verse"])==(83,35):
+            assert r[0] in ("588","589"); r[0]="589"
+
     bypage={}
     for (pg,g),a in zip(rows,quran):
         bypage.setdefault(int(pg),[]).append((a["chapter"],a["verse"],g))
