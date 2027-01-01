@@ -126,6 +126,7 @@
   var history=[];
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
   var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
+  var convo=false, nextListen=false; // محادثة مستمرة من غير ضغط كل مرة
 
   function setRobot(mode){
     robot.setAttribute("class","robot"+(mode&&mode!=="idle"?(" "+mode):""));
@@ -214,7 +215,7 @@
   function handleClip(){
     var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
     dbgln("clip "+blob.size+"b");
-    if(blob.size<1200){ setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); setRobot("idle"); return; }
+    if(blob.size<1200){ convo=false; nextListen=false; setStatus("ما سمعتش حاجة، دوس وكلّمني تاني 🙂"); setRobot("idle"); return; }
     busy=true; setRobot("think"); setStatus("بفكّر... 🤔");
     var fr=new FileReader();
     fr.onload=function(){ sendToBrain(fr.result); };
@@ -226,43 +227,47 @@
       body:JSON.stringify({audio:dataUrl, history:history.slice(-8)})})
     .then(function(r){return r.json().then(function(j){j.__status=r.status;return j;});})
     .then(function(j){
-      busy=false;
+      busy=false; nextListen=false;
       dbgln("srv "+(j.__status||"?")+" heard:"+(j.heard||"-"));
       if(j.__status===503||j.need_key){
-        setRobot("idle"); say("أنا لسه بجهّز صوتي! 💛"); setStatus("دوس وكلّمني"); return;
+        convo=false; setRobot("idle"); say("أنا لسه بجهّز صوتي! 💛"); setStatus("دوس وكلّمني"); return;
       }
-      if(!j || (!j.reply && !j.heard)){ setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
+      if(!j || (!j.reply && !j.heard)){ convo=false; setRobot("idle"); setStatus("دوس وكلّمني تاني 🙂"); return; }
       if(j.heard) history.push({role:"user",content:j.heard});
       if(j.reply) history.push({role:"assistant",content:j.reply});
       say(j.reply||"...", j.heard);
-      setStatus("دوس عليّا وكلّمني تاني!");
+      nextListen = !!(convo && j.heard && (""+j.heard).trim());
+      setStatus(nextListen?"اتكلّم تاني، أنا سامعك 👂":"دوس عليّا وكلّمني تاني!");
       if(j.audio){ speakUrl(j.audio, j.reply); } else { speakTTS(j.reply); }
     })
     .catch(function(err){
-      busy=false; setRobot("idle");
+      busy=false; convo=false; nextListen=false; setRobot("idle");
       dbgln("net err "+(err&&err.message||""));
       setStatus("النت مش شغّال؟ دوس تاني 🙂");
     });
   }
 
+  function afterSpeak(){
+    if(convo && nextListen){ nextListen=false; setTimeout(function(){ if(convo && !recording && !busy) startRec(); }, 500); }
+  }
   function speakUrl(url, txt){
     setRobot("talk");
     player.src=url;
-    player.onended=function(){ setRobot("idle"); };
+    player.onended=function(){ setRobot("idle"); afterSpeak(); };
     var p=player.play();
     if(p&&p.catch) p.catch(function(){ speakTTS(txt); });
   }
   function speakTTS(txt){
-    if(!("speechSynthesis" in window)||!txt){ setRobot("idle"); return; }
+    if(!("speechSynthesis" in window)||!txt){ setRobot("idle"); afterSpeak(); return; }
     try{
       var u=new SpeechSynthesisUtterance(txt); u.lang="ar-SA"; u.rate=.95; u.pitch=1.15;
-      u.onend=function(){ setRobot("idle"); };
+      u.onend=function(){ setRobot("idle"); afterSpeak(); };
       setRobot("talk"); speechSynthesis.cancel(); speechSynthesis.speak(u);
-    }catch(e){ setRobot("idle"); }
+    }catch(e){ setRobot("idle"); afterSpeak(); }
   }
 
   function micProblem(err){
-    recording=false; setRobot("idle"); cleanupMeter();
+    recording=false; convo=false; nextListen=false; setRobot("idle"); cleanupMeter();
     var m=(err&&err.name)||String(err&&err.message||err);
     dbgln("mic FAIL "+m);
     ov.hidden=false;
@@ -284,13 +289,17 @@
   });
 
   // الشاشة كلها / الروبوت هو زر الكلام
-  function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap"); if(busy){dbgln("busy");return;} if(recording) stopRec(); else startRec(); }
+  function toggleRec(e){ if(e){e.preventDefault();} dbgln("tap");
+    if(recording){ convo=false; stopRec(); return; }
+    if(busy){ convo=false; nextListen=false; try{player.pause();}catch(_){} try{speechSynthesis.cancel();}catch(_){} setRobot("idle"); setStatus("دوس على صاحبك وكلّمه 👆"); return; }
+    convo=true; startRec();
+  }
   appEl.addEventListener("click", toggleRec);
   document.addEventListener("keydown",function(e){ if(e.repeat) return; if(e.key==="Enter"||e.keyCode===13){ toggleRec(); } });
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v8 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v9 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>

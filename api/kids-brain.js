@@ -14,7 +14,8 @@
 "use strict";
 
 var MAX_BYTES = 8 * 1024 * 1024; // حد حجم الطلب
-var CHAT_MODEL = "gpt-4o-mini";
+var CHAT_MODEL = "gpt-4o-mini";       // احتياطي لو Claude ما ردّش
+var CLAUDE_MODEL = "claude-haiku-5-5"; // عقل الرد الأساسي: Claude
 var STT_MODEL  = "whisper-1";
 var TTS_MODEL  = "tts-1";
 var TTS_VOICE  = "shimmer";      // صوت ناعم
@@ -74,6 +75,7 @@ module.exports = async function(req,res){
 
   var KEY=process.env.OPENAI_API_KEY;
   if(!KEY) return send(503,{need_key:true, error:"no_key"});
+  var ANTHROPIC=process.env.ANTHROPIC_API_KEY;
 
   var b=await readBody(req);
   if(b.__big) return send(413,{error:"too_large"});
@@ -99,17 +101,30 @@ module.exports = async function(req,res){
       }
     }
 
-    // ٢) رد ذكي
-    var messages=[{role:"system",content:SYSTEM}].concat(history);
-    messages.push({role:"user",content: heard || "(الطفل ضغط الزر بس ما قالش كلام واضح)"});
-    var cr=await fetch("https://api.openai.com/v1/chat/completions",{
-      method:"POST",
-      headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({model:CHAT_MODEL, messages:messages, max_tokens:120, temperature:0.7})
-    });
-    if(!cr.ok){ var et=await cr.text().catch(function(){return"";}); return send(502,{error:"chat",detail:et.slice(0,200)}); }
-    var cj=await cr.json();
-    var reply=((cj.choices&&cj.choices[0]&&cj.choices[0].message&&cj.choices[0].message.content)||"").trim();
+    // ٢) رد ذكي — Claude (أنثروبيك) أولاً، وإلا OpenAI كاحتياطي
+    var userTurn = heard || "(الطفل ضغط الزر بس ما قالش كلام واضح)";
+    var reply="";
+    if(ANTHROPIC){
+      try{
+        var ar=await fetch("https://api.anthropic.com/v1/messages",{
+          method:"POST",
+          headers:{"x-api-key":ANTHROPIC,"anthropic-version":"2023-06-01","content-type":"application/json"},
+          body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:150, system:SYSTEM,
+            messages: history.concat([{role:"user",content:userTurn}]) })
+        });
+        if(ar.ok){ var aj=await ar.json(); reply=((aj.content&&aj.content[0]&&aj.content[0].text)||"").trim(); }
+      }catch(e){}
+    }
+    if(!reply){
+      var messages=[{role:"system",content:SYSTEM}].concat(history);
+      messages.push({role:"user",content:userTurn});
+      var cr=await fetch("https://api.openai.com/v1/chat/completions",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({model:CHAT_MODEL, messages:messages, max_tokens:120, temperature:0.7})
+      });
+      if(cr.ok){ var cj=await cr.json(); reply=((cj.choices&&cj.choices[0]&&cj.choices[0].message&&cj.choices[0].message.content)||"").trim(); }
+    }
     if(!reply) reply="أهلاً يا محمد! تحب نلعب ونتعلّم مع بعض؟";
 
     // ٣) نطق: تحويل الرد لصوت
