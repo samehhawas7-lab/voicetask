@@ -103,7 +103,7 @@ module.exports = async function(req,res){
 
     // ٢) رد ذكي — Claude (أنثروبيك) أولاً، وإلا OpenAI كاحتياطي
     var userTurn = heard || "(الطفل ضغط الزر بس ما قالش كلام واضح)";
-    var reply="";
+    var reply="", by="none", cerr="";
     if(ANTHROPIC){
       try{
         var ar=await fetch("https://api.anthropic.com/v1/messages",{
@@ -112,8 +112,9 @@ module.exports = async function(req,res){
           body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:150, system:SYSTEM,
             messages: history.concat([{role:"user",content:userTurn}]) })
         });
-        if(ar.ok){ var aj=await ar.json(); reply=((aj.content&&aj.content[0]&&aj.content[0].text)||"").trim(); }
-      }catch(e){}
+        if(ar.ok){ var aj=await ar.json(); reply=((aj.content&&aj.content[0]&&aj.content[0].text)||"").trim(); if(reply) by="claude"; }
+        else { cerr="claude "+ar.status+" "+(await ar.text().catch(function(){return"";})).slice(0,120); }
+      }catch(e){ cerr="claude "+(e&&e.message||e); }
     }
     if(!reply){
       var messages=[{role:"system",content:SYSTEM}].concat(history);
@@ -123,9 +124,9 @@ module.exports = async function(req,res){
         headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
         body:JSON.stringify({model:CHAT_MODEL, messages:messages, max_tokens:120, temperature:0.7})
       });
-      if(cr.ok){ var cj=await cr.json(); reply=((cj.choices&&cj.choices[0]&&cj.choices[0].message&&cj.choices[0].message.content)||"").trim(); }
+      if(cr.ok){ var cj=await cr.json(); reply=((cj.choices&&cj.choices[0]&&cj.choices[0].message&&cj.choices[0].message.content)||"").trim(); if(reply) by="openai"; }
     }
-    if(!reply) reply="أهلاً يا محمد! تحب نلعب ونتعلّم مع بعض؟";
+    if(!reply){ reply="أهلاً يا محمد! تحب نلعب ونتعلّم مع بعض؟"; by="fallback"; }
 
     // ٣) نطق: تحويل الرد لصوت
     var audioUrl=null;
@@ -141,7 +142,7 @@ module.exports = async function(req,res){
       }
     }catch(e){ /* لو فشل الصوت، الواجهة تنطق بصوت المتصفّح */ }
 
-    return send(200,{heard:heard, reply:reply, audio:audioUrl});
+    return send(200,{heard:heard, reply:reply, audio:audioUrl, by:by, cerr:cerr});
   }catch(e){
     return send(502,{error:"brain", detail:String(e&&e.message||e).slice(0,200)});
   }
