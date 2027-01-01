@@ -128,8 +128,8 @@
   var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
 
   function setRobot(mode){
-    robot.className="robot"+(mode&&mode!=="idle"?(" "+mode):"");
-    halo.className="halo"+(mode==="idle"?"":" off");
+    robot.setAttribute("class","robot"+(mode&&mode!=="idle"?(" "+mode):""));
+    if(halo) halo.className="halo"+(mode==="idle"?"":" off");
   }
   function say(txt,heard){
     bubble.className="bubble";
@@ -290,7 +290,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v7 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v8 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
