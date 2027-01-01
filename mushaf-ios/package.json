@@ -1,0 +1,7 @@
+{
+  "name": "mushaf-ios",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "build": "node build-web.js && node make-ios.js" },
+  "dependencies": { "@capacitor/cli": "8.7.2", "@capacitor/core": "8.7.2", "@capacitor/ios": "8.7.2" }
+}

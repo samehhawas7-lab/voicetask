@@ -1,0 +1,7 @@
+{
+  "appId": "com.voicetask.mushaf",
+  "appName": "المصحف",
+  "webDir": "www",
+  "backgroundColor": "#12161b",
+  "ios": { "contentInset": "never", "allowsLinkPreview": false }
+}

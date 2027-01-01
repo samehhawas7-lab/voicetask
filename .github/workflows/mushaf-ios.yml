@@ -1,0 +1,68 @@
+name: تطبيق المصحف للآيفون
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["mushaf-ios/**", ".github/workflows/mushaf-ios.yml"]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: رفع إلى TestFlight
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: mushaf-ios
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: mushaf-ios, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 72bc0d77de617acdd1fcb689f411e218e4a436c0, path: mushaf-ios/pages }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - run: xcodebuild -version && xcrun simctl list runtimes
+      - name: بناء للمحاكي
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -25
+          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+      - name: تجربة في المحاكي
+        run: ./sim-test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: "${{ runner.temp }}/shots", retention-days: 14 }
+  # لا يعمل إلا بضغطةٍ يدوية، وبعد وضع مفاتيح App Store Connect في أسرار المستودع
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.upload
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: mushaf-ios, shell: bash } }
+    env:
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 72bc0d77de617acdd1fcb689f411e218e4a436c0, path: mushaf-ios/pages }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - name: توقيع ورفع
+        env: { KEY_P8: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          umask 077; K="$RUNNER_TEMP/key.p8"; printf '%s' "$KEY_P8" > "$K"; trap 'rm -f "$K"' EXIT
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$K" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${AUTH[@]}" archive | tail -25
+          cat > "$RUNNER_TEMP/e.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string></dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/e.plist" -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}" | tail -25
