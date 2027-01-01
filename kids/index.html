@@ -154,9 +154,9 @@
       ovMsg=document.getElementById("ovMsg"),
       ovBtn=document.getElementById("ovBtn");
 
-  var REC_MS=7000;      // وقت أطول عشان الطفل ياخد راحته
-  var MIN_REC=2000;     // ما يقفلش قبل ثانيتين
-  var QUIET_MS=1600;    // سكوت أطول قبل ما يقف
+  var REC_MS=6000;      // أقصى وقت تسجيل
+  var MIN_REC=1300;     // ما يقفلش قبل كده
+  var QUIET_MS=1100;    // أول ما يسكت شوية ياخد الدور بسرعة
   var history=[];
   var stream=null, rec=null, chunks=[], recording=false, busy=false;
   var maxTimer=null, rafId=null, audioCtx=null, countTimer=null, sending=false;
@@ -406,7 +406,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v15 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v16 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>
