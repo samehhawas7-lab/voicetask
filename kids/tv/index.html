@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بندق على التلفزيون 🤖</title>
+<!-- بندق للتلفزيون: بالريموت ومن غير مايك ولا نت بعد الفتح. الكلام ملفات جاهزة في v/
+     الصوت العربي: Piper ar_JO-kareem، ورخصته مش واضحة: للبيت بس، ويتغيّر قبل أي نشر على متجر. الإنجليزي: LJSpeech (public domain)
+     متصفح التلفزيون قديم (Chromium 79 وأقل أحياناً): جافاسكربت ES5، ومن غير gap/inset/aspect-ratio -->
+<style>
+  :root{--body:#3a9ef0;--body-d:#2479d6;--head:#5cb4ff;--arm:#ff9a3d;--leg:#9b6cff;--hand:#ffd24d;--foot:#ffd24d;--screen:#0e2230;--num:#8ff0c9;--eye:#aef4ff;--warm:#ffd24d}
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;color:#20343f;font-family:"Noto Kufi Arabic","Noto Sans Arabic","LG Smart UI",-apple-system,Tahoma,sans-serif;
+    background:radial-gradient(130% 100% at 50% 18%,#ffe9a8 0%,#bdeeff 45%,#cdefd6 100%)}
+  #app{position:fixed;top:0;left:0;width:100%;height:100%;padding:3vh 3vw;display:flex;align-items:stretch}
+  .left{width:38%;position:relative}
+  .robot{width:100%;height:100%;display:block}
+  .robot.talk .mouth{animation:talk .28s ease-in-out infinite}
+  .eye{animation:blink 4.5s infinite}
+  @keyframes talk{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+  @keyframes blink{0%,92%,100%{opacity:1}96%{opacity:.1}}
+  .right{width:62%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-right:2vw}
+  h1{margin:0 0 3vh;font-size:6.4vh;font-weight:900;text-align:center;line-height:1.35}
+  .cards{display:flex;justify-content:center;width:100%}
+  button{font:inherit;color:#234;cursor:pointer}
+  .card{flex:1;max-width:17vw;height:34vh;margin:0 1vw;border:.8vh solid #e0a500;border-radius:4vh;background:#ffd24d;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1vh;transition:transform .12s}
+  .card b{font-size:17vh;line-height:1.05} .card small{font-size:5vh;opacity:.6;direction:ltr}
+  .card svg{width:100%;height:100%}
+  .big .card{max-width:26vw;height:46vh;background:#fff} .big .card b{font-size:14vh} .big .card small{font-size:5.4vh;opacity:1}
+  .card:focus,.card.on{outline:none;transform:scale(1.08);border-color:#e5322d;box-shadow:0 0 0 1.2vh #fff,0 2vh 5vh rgba(0,0,0,.3)}
+  .card.no{opacity:.35}
+  .need{display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);border-radius:5vh;padding:2vh 3vw}
+  .need b{font-size:30vh;line-height:1.1;font-weight:900;margin:0 1vw;color:#1b4d33}
+  .need svg{width:22vh;height:22vh}
+  .slots{display:flex;flex-wrap:wrap;justify-content:center;margin-top:3vh;width:52vw}
+  .slots i{width:8.6vw;height:8.6vw;max-height:15vh;max-width:15vh;margin:.6vh .5vw;border:.5vh dashed #8aa;border-radius:3vh;background:rgba(255,255,255,.5);display:block}
+  .slots i.in{border-style:solid;border-color:#22a35a;background:#fff} .slots svg{width:100%;height:100%;display:block}
+  .hint{margin-top:3vh;font-size:4.4vh;font-weight:800;color:#16513a;text-align:center}
+  .ok{display:inline-block;background:#e5322d;color:#fff;border-radius:50%;width:10vh;height:10vh;line-height:10vh;text-align:center;font-size:4vh;direction:ltr;animation:pulse 1.1s infinite}
+  @keyframes pulse{50%{transform:scale(1.14)}}
+  .figure{background:#fff;border-radius:4vh;padding:1vh;height:88vh;width:60%;transition:none}
+  .find .figure{height:54vh;width:60%;margin-bottom:3vh} .find .card{height:28vh;background:#fff}
+  .figure svg{width:100%;height:100%}
+  .kid [data-part],.kid .cloth{transition:opacity .2s}
+  .kid.spot [data-part]:not(.hot),.kid.spot .cloth{opacity:.18}
+  .name{font-size:8vh;font-weight:900;direction:ltr;text-align:center;line-height:1.3}
+  .teach{display:flex;align-items:center;width:100%} .teach .name{width:40%;font-size:9vh}
+  .name small{display:block;font-size:6vh;color:#256b4d;direction:rtl}
+  #start{position:fixed;top:0;left:0;width:100%;height:100%;z-index:9;background:rgba(20,50,35,.9);color:#fff;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:7vh;font-weight:900;line-height:1.7}
+  #start .ok{width:22vh;height:22vh;line-height:22vh;font-size:9vh;margin-top:3vh}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="apple" viewBox="0 0 100 100"><path d="M50 30 C34 16 8 26 12 56 C15 80 32 96 50 88 C68 96 85 80 88 56 C92 26 66 16 50 30Z" fill="#e8362f"/><path d="M50 32 q-2 -14 6 -22" stroke="#7a4a1e" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M56 18 q16 -14 28 -4 q-14 14 -28 4Z" fill="#3fae4a"/><ellipse cx="30" cy="48" rx="7" ry="12" fill="#fff" opacity=".5"/></symbol>
+  <symbol id="banana" viewBox="0 0 100 100"><path d="M78 10 q8 2 6 10 C92 58 62 92 20 88 q-10 -3 -6 -11 C46 76 66 54 70 20 Z" fill="#ffd32e" stroke="#d9a400" stroke-width="3" stroke-linejoin="round"/><path d="M70 12 l12 -4 l3 9 l-13 4Z" fill="#7a4a1e"/><path d="M28 82 C56 78 74 56 77 26" stroke="#e0ad00" stroke-width="3" fill="none"/></symbol>
+  <symbol id="orange" viewBox="0 0 100 100"><circle cx="50" cy="56" r="38" fill="#ff9320"/><path d="M50 20 q14 -16 30 -8 q-12 16 -30 8Z" fill="#3fae4a"/><circle cx="50" cy="21" r="4" fill="#7a4a1e"/><ellipse cx="35" cy="44" rx="8" ry="11" fill="#fff" opacity=".45"/></symbol>
+  <symbol id="berry" viewBox="0 0 100 100"><path d="M50 94 C24 82 8 54 16 36 C26 22 74 22 84 36 C92 54 76 82 50 94Z" fill="#f0324b"/><path d="M50 34 L22 26 L38 22 L34 8 L50 18 L66 8 L62 22 L78 26Z" fill="#3fae4a"/><g fill="#ffe08a"><ellipse cx="34" cy="48" rx="2.6" ry="4"/><ellipse cx="52" cy="46" rx="2.6" ry="4"/><ellipse cx="68" cy="48" rx="2.6" ry="4"/><ellipse cx="42" cy="62" rx="2.6" ry="4"/><ellipse cx="60" cy="62" rx="2.6" ry="4"/><ellipse cx="51" cy="77" rx="2.6" ry="4"/></g></symbol>
+  <g id="kidArt">
+      <g data-part="leg"><rect x="113" y="290" width="29" height="72" rx="13" fill="#f0bd93"/></g>
+      <g data-part="leg"><rect x="158" y="290" width="29" height="72" rx="13" fill="#f0bd93"/></g>
+      <g data-part="foot"><path d="M140 356 v12 a10 10 0 0 1 -10 12 h-26 a12 12 0 0 1 -2 -23 q10 -2 14 -6 Z" fill="#f0bd93" stroke="#d99a6c" stroke-width="2"/><path d="M98 366 v9 M105 364 v9 M112 363 v8" stroke="#d99a6c" stroke-width="2" stroke-linecap="round"/><ellipse cx="118" cy="368" rx="32" ry="20" fill="transparent"/></g>
+      <g data-part="foot"><path d="M160 356 v12 a10 10 0 0 0 10 12 h26 a12 12 0 0 0 2 -23 q-10 -2 -14 -6 Z" fill="#f0bd93" stroke="#d99a6c" stroke-width="2"/><path d="M202 366 v9 M195 364 v9 M188 363 v8" stroke="#d99a6c" stroke-width="2" stroke-linecap="round"/><ellipse cx="182" cy="368" rx="32" ry="20" fill="transparent"/></g>
+      <path class="cloth" d="M104 268 h92 l3 50 h-41 l-8 -18 l-8 18 h-41 Z" fill="#3f6fd1" stroke="#3f6fd1" stroke-width="6" stroke-linejoin="round"/>
+      <g data-part="arm"><path d="M100 226 L62 280" stroke="#f0bd93" stroke-width="24" stroke-linecap="round"/></g>
+      <g data-part="arm"><path d="M200 226 L238 280" stroke="#f0bd93" stroke-width="24" stroke-linecap="round"/></g>
+      <g data-part="hand"><g stroke="#f0bd93" stroke-width="9" stroke-linecap="round"><path d="M54 292 L34 297 M54 292 L36 309 M54 292 L46 316 M54 292 L58 317 M54 292 L72 302"/></g><circle cx="55" cy="291" r="14" fill="#f0bd93"/><circle cx="52" cy="298" r="29" fill="transparent"/></g>
+      <g data-part="hand"><g stroke="#f0bd93" stroke-width="9" stroke-linecap="round"><path d="M246 292 L266 297 M246 292 L264 309 M246 292 L254 316 M246 292 L242 317 M246 292 L228 302"/></g><circle cx="245" cy="291" r="14" fill="#f0bd93"/><circle cx="248" cy="298" r="29" fill="transparent"/></g>
+      <rect class="cloth" x="135" y="184" width="30" height="30" fill="#e3a97c"/>
+      <g data-part="tummy"><path d="M122 204 q28 16 56 0 q22 2 34 20 l-12 26 l-4 -4 v32 h-92 v-32 l-4 4 l-12 -26 q12 -18 34 -20 Z" fill="#ffc93c" stroke="#ffc93c" stroke-width="6" stroke-linejoin="round"/><path d="M150 226 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1Z" fill="#fff" opacity=".85"/></g>
+      <g data-part="ears"><circle cx="76" cy="124" r="17" fill="#f0bd93"/><path d="M70 117 q-6 8 2 15" stroke="#d99a6c" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="68" cy="124" r="25" fill="transparent"/></g>
+      <g data-part="ears"><circle cx="224" cy="124" r="17" fill="#f0bd93"/><path d="M230 117 q6 8 -2 15" stroke="#d99a6c" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="232" cy="124" r="25" fill="transparent"/></g>
+      <g data-part="face"><path d="M78 108 a72 76 0 0 1 144 0 q2 84 -72 86 q-74 -2 -72 -86 Z" fill="#f7cba3"/><ellipse cx="102" cy="150" rx="13" ry="9" fill="#ff9f93" opacity=".55"/><ellipse cx="198" cy="150" rx="13" ry="9" fill="#ff9f93" opacity=".55"/><path d="M108 91 q14 -9 27 -2 M165 89 q14 -7 27 2" stroke="#3a2418" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+      <g data-part="hair"><path d="M74 112 C60 46 104 12 150 12 C196 12 240 46 226 112 C220 92 212 80 200 72 C184 84 160 80 148 66 C136 80 112 84 98 74 C86 84 78 96 74 112 Z" fill="#3a2418"/><path d="M146 14 q-4 -10 8 -9 q-2 6 6 10 Z" fill="#3a2418"/></g>
+      <g data-part="eyes"><ellipse cx="121" cy="117" rx="15" ry="17" fill="#fff"/><circle cx="122" cy="119" r="10" fill="#5b3419"/><circle cx="122" cy="119" r="5.5" fill="#16100c"/><circle cx="126" cy="114" r="3.4" fill="#fff"/><circle cx="120" cy="116" r="23" fill="transparent"/></g>
+      <g data-part="eyes"><ellipse cx="179" cy="117" rx="15" ry="17" fill="#fff"/><circle cx="178" cy="119" r="10" fill="#5b3419"/><circle cx="178" cy="119" r="5.5" fill="#16100c"/><circle cx="182" cy="114" r="3.4" fill="#fff"/><circle cx="180" cy="116" r="23" fill="transparent"/></g>
+      <g data-part="nose"><path d="M150 126 q-13 17 -7 21 q7 5 14 0 q6 -4 -7 -21 Z" fill="#e3a173"/><circle cx="150" cy="139" r="15" fill="transparent"/></g>
+      <g data-part="mouth"><path d="M124 160 q26 9 52 0 q-6 25 -26 25 q-20 0 -26 -25 Z" fill="#b8323f"/><path d="M129 162.5 q21 6 42 0 l-2 6 q-19 5 -38 0 Z" fill="#fff"/><path d="M137 179 q13 -9 26 0 q-12 9 -26 0 Z" fill="#ff8f8f"/><ellipse cx="150" cy="171" rx="33" ry="17" fill="transparent"/></g>
+  </g>
+</defs></svg>
+
+<div id="app">
+  <div class="right" id="panel"></div>
+  <div class="left"><svg class="robot" id="robot" viewBox="0 0 220 300" aria-hidden="true">
+<g>
+        <!-- الرجلين -->
+        <g class="legL"><rect x="78" y="256" width="20" height="26" rx="10" fill="var(--leg)"/><ellipse cx="88" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <g class="legR"><rect x="122" y="256" width="20" height="26" rx="10" fill="var(--leg)"/><ellipse cx="132" cy="284" rx="16" ry="8" fill="var(--foot)"/></g>
+        <!-- الإيدين -->
+        <g transform="translate(-21 -4)">
+          <rect x="40" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="40" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="41" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="45.6" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="50.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="54.8" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
+        <g transform="translate(21 -4)">
+          <rect x="162" y="165" width="18" height="52" rx="9" fill="var(--arm)"/>
+          <rect x="162" y="213" width="18" height="15" rx="7" fill="var(--hand)"/>
+          <rect x="161.6" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+          <rect x="166.2" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="170.8" y="226" width="3.6" height="11" rx="1.8" fill="var(--hand)"/>
+          <rect x="175.4" y="225" width="3.6" height="10" rx="1.8" fill="var(--hand)"/>
+        </g>
+        <!-- الأنتينا -->
+        <line x1="110" y1="44" x2="110" y2="18" stroke="#2fb89f" stroke-width="5" stroke-linecap="round"/>
+        <path d="M110 20 q18 -10 26 4 q-16 10 -26 -4 Z" fill="#3fae6a"/>
+        <circle cx="110" cy="16" r="6" fill="var(--warm)"/>
+        <!-- الجسم -->
+        <rect id="belly" x="39" y="147" width="142" height="121" rx="26" fill="var(--body)" stroke="var(--body-d)" stroke-width="3"/>
+        <!-- شاشة البطن -->
+        <rect x="47" y="154" width="126" height="107" rx="14" fill="var(--screen)" stroke="var(--body-d)" stroke-width="2"/>
+        <text id="bellyNum" x="110" y="190" text-anchor="middle" font-size="36" font-weight="900" fill="var(--num)"></text>
+        <g id="bellyItems"></g>
+        <!-- الراس -->
+        <rect x="50" y="40" width="120" height="104" rx="40" fill="var(--head)" stroke="var(--body-d)" stroke-width="3"/>
+        <rect x="62" y="58" width="96" height="74" rx="28" fill="#1b2730"/>
+        <circle class="eye" cx="90" cy="94" r="14" fill="var(--eye)"/>
+        <circle class="eye" cx="130" cy="94" r="14" fill="var(--eye)"/>
+        <rect class="mouth" x="94" y="116" width="32" height="8" rx="4" fill="var(--eye)" style="transform-origin:110px 120px"/>
+        <circle cx="72" cy="112" r="7" fill="#ff9bb0" opacity=".8"/>
+        <circle cx="148" cy="112" r="7" fill="#ff9bb0" opacity=".8"/>
+      </g>
+  </svg></div>
+</div>
+<button id="start" type="button">أنا بندق!<span class="ok">OK</span></button>
+
+<script src="/kids/sounds.js?v=1"></script>
+<script>
+(function(){
+  "use strict";
+  var NS="http://www.w3.org/2000/svg", $=function(i){ return document.getElementById(i); };
+  var panel=$("panel"), robot=$("robot"), bellyNum=$("bellyNum"), bellyItems=$("bellyItems"), start=$("start");
+  var FOOD=["apple","banana","orange","berry"];
+  var PARTS=[["nose","مناخيرك"],["eyes","عينيك"],["mouth","بقك"],["ears","ودانك"],["hair","شعرك"],["hand","إيدك"],["tummy","بطنك"],["leg","رجلك"],["foot","قدمك"],["face","وشّك"],["arm","دراعك"]];
+  var CLIPS="hi home look want_apple want_banana want_orange want_berry feed yum how ok1 ok2 ok3 try saywith where".split(" ");
+  for(var q=1;q<=10;q++) CLIPS.push("n"+q);
+  PARTS.forEach(function(p){ CLIPS.push("a_"+p[0],"e_"+p[0]); });
+
+  function toAr(n){ return String(n).replace(/\d/g,function(d){ return "٠١٢٣٤٥٦٧٨٩"[d]; }); }
+  function get(k,d){ try{ var v=parseInt(localStorage.getItem(k),10); return v>=0?v:d; }catch(e){ return d; } }
+  function set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
+  function art(id,box){ var s=document.createElementNS(NS,"svg"), u=document.createElementNS(NS,"use"); s.setAttribute("viewBox",box||"0 0 100 100"); u.setAttribute("href","#"+id); s.appendChild(u); return s; }
+
+  // ---------- الصوت ----------
+  var AC=window.AudioContext||window.webkitAudioContext, ac=AC?new AC():null, buf={}, src=null, run=0, ready=0;
+  CLIPS.forEach(function(k){ // كله بيتحمّل من الأول عشان مايقفش في النص
+    var x=new XMLHttpRequest(); x.open("GET","/kids/tv/v/"+k+".mp3?v=1"); x.responseType="arraybuffer";
+    x.onload=function(){ if(x.status===200&&ac) ac.decodeAudioData(x.response,function(b){ buf[k]=b; ready++; },function(){}); };
+    x.send();
+  });
+  function hush(){ if(src){ src.onended=null; try{ src.stop(); }catch(e){} src=null; } robot.classList.remove("talk"); }
+  function say(k,done){ hush(); var b=buf[k], over=false;
+    function fin(){ if(over) return; over=true; robot.classList.remove("talk"); done(); }
+    if(!b||!ac||ac.state!=="running"){ setTimeout(fin,900); return; }
+    var s=src=ac.createBufferSource(); s.buffer=b; s.connect(ac.destination); s.onended=fin; s.start(); robot.classList.add("talk"); setTimeout(fin,b.duration*1000+400);
+  }
+  // خطوات ورا بعض: "اسم تسجيل" أو رقم (سكوت) أو دالة. أي حاجة جديدة بتلغي اللي قبلها
+  function play(list,done){
+    var id=++run, i=0; hush(); clearTimeout(idle);
+    (function next(){ if(id!==run) return; if(i>=list.length){ if(done) done(); return; }
+      var x=list[i++]; if(typeof x==="function"){ x(); next(); } else if(typeof x==="number") setTimeout(next,x); else say(x,next); })();
+  }
+  function sfx(n){ return function(){ KidsSound.play(n); }; }
+  var idle=0;
+  function ask(list,tries){ play(list,function(){ var id=run, t=tries||0; if(t<2) idle=setTimeout(function(){ if(id===run) ask(list,t+1); },12000); }); } // يعيد السؤال مرتين بس
+  function praise(){ return ["ok1","ok2","ok3"][Math.floor(Math.random()*3)]; }
+
+  // ---------- بطن بندق ----------
+  function belly(n,item,mark){
+    bellyItems.textContent=""; bellyNum.textContent=mark||(n?toAr(n):"");
+    for(var i=0;i<n;i++){ var r=i<5?0:1, k=r?n-5:Math.min(n,5), u=document.createElementNS(NS,"use"); u.setAttribute("href","#"+item); u.setAttribute("width",22); u.setAttribute("height",22); u.setAttribute("x",110+((i%5)-(k-1)/2)*24-11); u.setAttribute("y",r?228:202); bellyItems.appendChild(u); }
+  }
+  function countUp(n,item){ var l=[]; for(var i=1;i<=n;i++) l.push(belly.bind(null,i,item),"n"+i,120); return l; }
+
+  // ---------- الكروت والتنقّل ----------
+  var S={name:"start"}, cards=[], at=0;
+  function focus(i,quiet){ if(!cards.length) return; at=(i+cards.length)%cards.length; cards.forEach(function(c,k){ c.el.classList.toggle("on",k===at); }); cards[at].el.focus(); if(!quiet&&cards[at].hover) cards[at].hover(); }
+  function row(list,cls){ var d=el("div","cards"); cards=list; list.forEach(function(c,i){ var b=c.el=el("button","card"); b.type="button"; c.draw(b); b.addEventListener("click",function(){ focus(i,true); press(); }); b.addEventListener("mouseenter",function(){ if(at!==i) focus(i); }); d.appendChild(b); }); return d; }
+  function show(name,nodes,cls){ S={name:name}; cards=name==="home"||name==="quiz"||name==="find"?cards:[]; panel.className="right "+(cls||""); panel.textContent=""; nodes.forEach(function(n){ panel.appendChild(n); }); }
+
+  function home(greet){
+    belly(0); var l=[
+      {go:function(){ enter(); number(); },draw:function(b){ b.appendChild(el("b","","١٢٣")); b.appendChild(el("small","","الأرقام")); }},
+      {go:function(){ enter(); part(); },draw:function(b){ b.appendChild(art("kidArt","66 4 168 200")); b.appendChild(el("small","","جسمي")); }}];
+    var r=row(l); show("home",[el("h1","","نلعب إيه؟"),r],"big"); focus(0,true); ask((greet?[sfx("hi"),300,"hi",200]:[]).concat("home"));
+  }
+
+  // ---------- الأرقام: يعدّ قدامه ← يأكّله بـ OK ← يختار الرقم ----------
+  function number(){
+    var n=Math.min(10,Math.max(1,get("tv_n",1))), item=FOOD[n%4];
+    show("count",[el("h1","","بص على بطني!")]); S.n=n; S.item=item; belly(0);
+    play(["look",250].concat(countUp(n,item),[700]),function(){ feed(n,item); });
+  }
+  function feed(n,item){
+    var need=el("div","need"), slots=el("div","slots"), hint=el("div","hint"), i;
+    need.appendChild(el("b","",toAr(n))); need.appendChild(art(item)); for(i=0;i<n;i++) slots.appendChild(el("i"));
+    hint.appendChild(el("span","ok","OK")); show("feed",[need,slots,hint]); S.n=n; S.item=item; S.k=0; S.slots=slots; belly(0);
+    ask(["want_"+item,200,"n"+n,250,"feed"]);
+  }
+  function fed(){
+    if(S.k>=S.n) return; var k=++S.k, s=S, i=s.slots.children[k-1]; i.className="in"; i.appendChild(art(s.item)); belly(k,s.item);
+    if(k<s.n) ask(["n"+k,9000,"feed"]); else play(["n"+k,200,sfx("right"),"yum",500],function(){ quiz(s.n,s.item); });
+  }
+  function quiz(n,item){
+    var near=[n-2,n-1,n+1,n+2].filter(function(x){ return x>=1&&x<=10; }).sort(function(){ return Math.random()-.5; }).slice(0,2).concat(n).sort(function(a,b){ return a-b; });
+    var r=row(near.map(function(x){ return {n:x,go:function(){ answer(x); },draw:function(b){ b.appendChild(el("b","",toAr(x))); b.appendChild(el("small","",String(x))); }}; }));
+    show("quiz",[el("h1","","دول كام؟"),r]); S.n=n; S.item=item; belly(n,item,"؟"); focus(near.length-1,true); ask(["how"]);
+  }
+  function answer(x){
+    var s=S; if(s.busy) return; s.busy=true;
+    if(x===s.n){ belly(s.n,s.item); set("tv_n",s.n%10+1); play(["n"+s.n,sfx("right"),150,praise(),700],number); return; }
+    cards.forEach(function(c){ if(c.n===x) c.el.classList.add("no"); });
+    play([sfx("wrong"),500,"try"].concat(countUp(s.n,s.item),[300,function(){ belly(s.n,s.item,"؟"); s.busy=false; }]),function(){ ask(["how"]); });
+  }
+  function digit(d){ // أي رقم على الريموت: بندق يقوله. وفي السؤال هو الإجابة
+    var n=d||10; if(S.name==="quiz"){ cards.forEach(function(c,i){ if(c.n===n&&!S.busy){ focus(i,true); press(); } }); return; }
+    if(S.name!=="home") return; belly(n,FOOD[n%4]); play(["n"+n,2500],function(){ belly(0); ask(["home"],1); });
+  }
+
+  // ---------- جسمي: يقول الاسم ← «شاور على» ← يختار من ٣ ----------
+  function kid(hot,box){ var s=document.createElementNS(NS,"svg"); s.setAttribute("class","kid"); s.setAttribute("viewBox",box||"18 4 264 388"); s.appendChild($("kidArt").cloneNode(true)).removeAttribute("id"); light(s,hot); return s; }
+  function figure(hot){ var f=el("div","figure"); f.appendChild(kid(hot)); return f; }
+  function light(s,p){ s.classList.toggle("spot",!!p); [].forEach.call(s.querySelectorAll("[data-part]"),function(g){ g.classList.toggle("hot",g.getAttribute("data-part")===p||(p==="face"&&/eyes|nose|mouth/.test(g.getAttribute("data-part")))); }); }
+  function named(p,ar){ var d=el("div","name",p[0].charAt(0).toUpperCase()+p[0].slice(1)); if(ar) d.appendChild(el("small","",ar)); return d; }
+  function part(){
+    var i=get("tv_p",0)%PARTS.length, p=PARTS[i], t=el("div","teach"); t.appendChild(figure(p[0])); t.appendChild(named(p,p[1]));
+    show("teach",[t]); S.i=i; belly(0);
+    play(["e_"+p[0],250,"a_"+p[0],400,"saywith","e_"+p[0],2600,"e_"+p[0],900],function(){ find(i); });
+  }
+  // حتة من الرسمة لكل كارت
+  var BOX={nose:"122 112 56 56",eyes:"94 74 112 90",mouth:"112 142 76 62",ears:"36 66 92 104",hair:"60 0 180 118",hand:"14 258 86 78",tummy:"92 190 116 90",leg:"98 282 104 96",foot:"84 312 132 80",face:"66 24 168 178",arm:"44 206 76 92"};
+  var CLASH={face:["eyes","nose","mouth","hair","ears"],arm:["hand"],hand:["arm"],leg:["foot"],foot:["leg"],eyes:["face"],nose:["face"],mouth:["face"],hair:["face"],ears:["face"]};
+  function find(i){
+    var p=PARTS[i], others=PARTS.filter(function(x){ return x!==p&&(CLASH[p[0]]||[]).indexOf(x[0])<0; }).sort(function(){ return Math.random()-.5; }), a=others[0], b=others.filter(function(x){ return x!==a&&(CLASH[a[0]]||[]).indexOf(x[0])<0; })[0];
+    var fig=figure(""), svg=fig.firstChild, l=[p,a,b].sort(function(){ return Math.random()-.5; });
+    var r=row(l.map(function(x){ return {p:x,hover:function(){ light(svg,x[0]); },go:function(){ pick(x); },draw:function(c){ c.appendChild(kid(x[0],BOX[x[0]]))  /* الجزء ده بس اللي منوّر */; }}; }));
+    show("find",[fig,r],"find"); S.i=i; S.svg=svg; focus(0); ask(["where","e_"+p[0]]);
+  }
+  function pick(x){
+    var s=S, p=PARTS[s.i]; if(s.busy) return; s.busy=true; light(s.svg,x[0]);
+    if(x===p){ set("tv_p",(s.i+1)%PARTS.length); panel.replaceChild(named(p,p[1]),panel.lastChild); cards=[]; play(["e_"+p[0],sfx("right"),200,praise(),700],part); return; }
+    cards.forEach(function(c){ if(c.p===x) c.el.classList.add("no"); });
+    play([sfx("wrong"),450,"e_"+x[0],"a_"+x[0],400,function(){ s.busy=false; }],function(){ ask(["where","e_"+p[0]]); });
+  }
+
+  // ---------- الريموت ----------
+  function press(){ if(S.name==="feed") fed(); else if(cards.length) cards[at].go(); }
+  function begin(){ if(S.name!=="start") return; if(ac&&ac.state!=="running") ac.resume(); KidsSound.unlock(); start.hidden=true; S={name:"wait"}; var t=Date.now(); (function w(){ if(ready>=CLIPS.length||Date.now()-t>6000) home(true); else setTimeout(w,100); })(); }
+  function enter(){ try{ history.pushState({g:1},""); }catch(e){} }
+  function inGame(){ return S.name!=="home"&&S.name!=="start"&&S.name!=="wait"; }
+  window.addEventListener("popstate",function(){ if(inGame()) home(); });
+  document.addEventListener("keydown",function(e){
+    var k=e.keyCode, d=k>=48&&k<=57?k-48:k>=96&&k<=105?k-96:-1;
+    if(k===461||k===10009||k===27||k===8){ // رجوع: من اللعبة للبداية، ومن البداية يقفل
+      if(inGame()){ e.preventDefault(); home(); } else if(k!==8){ run++; hush(); window.close(); } return; }
+    if(S.name==="start"){ if(k===13||k===32||d>=0||(k>=37&&k<=40)){ e.preventDefault(); begin(); } return; }
+    if(e.repeat&&k===13){ e.preventDefault(); return; }
+    if(k===13||k===32){ e.preventDefault(); press(); }
+    else if(k===39||k===38){ e.preventDefault(); focus(at-1); }   // الصفحة من اليمين: السهم اليمين للكارت اللي على اليمين
+    else if(k===37||k===40){ e.preventDefault(); focus(at+1); }
+    else if(d>=0){ e.preventDefault(); digit(d); }
+  });
+  document.addEventListener("click",function(e){ if(S.name==="start") begin(); else if(S.name==="feed"&&!cards.length) fed(); });
+  document.addEventListener("visibilitychange",function(){ if(document.hidden){ run++; hush(); clearTimeout(idle); } else if(inGame()||S.name==="home") home(); });
+  start.focus();
+  window.__tv=function(){ return {s:S.name,n:S.n,i:S.i,k:S.k,at:at,cards:cards.map(function(c){ return c.n||(c.p&&c.p[0]); }),ready:ready,need:CLIPS.length,audio:ac&&ac.state,busy:!!S.busy}; };
+})();
+</script>
+</body>
+</html>
