@@ -1693,10 +1693,11 @@ function updateBulkBtn(){
       p.next >= bulkLen(mode) ? nm + " (اكتمل، أعد من البداية)" : nm;
   });
 }
+function askAge(text){ var t = Date.now(), yes = confirm(text); return yes && Date.now() - t >= 500; }
 function startBulk(mode, auto){
   if (bulkRunning) return setStatus("هناك إضافة جارية، أوقفها أولاً.", true);
   if (checking) return setStatus("انتظر حتى ينتهي الفحص الحالي.", true);
-  if (mode === "adult" && !auto && !confirm("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
+  if (mode === "adult" && !auto && !askAge("هذا يضيف قنوات للبالغين فقط. هل تؤكّد أن عمرك 18 سنة أو أكثر؟")) return;
   var p = bulkPos(mode); if (p.next >= bulkLen(mode)) p = {next:0, kept:0, removed:0};
   p.mode = mode;
   $("dlgAdd").close();
@@ -2011,9 +2012,14 @@ if (state.moviesV !== 1){ // من أكمل الإضافة سابقاً: تُضا
   }
   save();
 }
+// متصفحات التلفزيون قد تجيب عن confirm بنفسها فوراً دون أن يظهر شيء: جواب أسرع من إنسان يُعدّ «لا»
+if (onTV && state.adultAskV !== 1){
+  if (state.adultV === 1 && !state.channels.some(function(c){ return c.group === ADULT_GROUP; })){ state.autoAdult = false; state.adultOn = false; }
+  state.adultAskV = 1; save();
+}
 if (state.adultV !== 1){
   state.adultV = 1;
-  if (confirm("هل تريد إضافة قنوات البالغين (+18) أيضاً في قسم منفصل؟\nاضغط «موافق» فقط إن كان عمرك 18 سنة أو أكثر.")){
+  if (askAge("هل تريد إضافة قنوات البالغين (+18) أيضاً في قسم منفصل؟\nاضغط «موافق» فقط إن كان عمرك 18 سنة أو أكثر.")){
     state.autoAdult = true; state.adultOn = true;
     try{ localStorage.setItem(bkey("adult"), JSON.stringify({next:0, kept:0, removed:0})); }catch(e){}
     if (!state.autoBulk){ state.autoBulk = true; try{ var pa = bulkPos("all"); if (pa.next >= bulkLen("all")) pa.next = BULK_CODES.length; localStorage.setItem(bkey("all"), JSON.stringify(pa)); }catch(e){} }
