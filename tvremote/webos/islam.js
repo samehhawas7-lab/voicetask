@@ -147,13 +147,30 @@ function verifyTafsir(obj) {
   return true;
 }
 
+/** أسماءُ السور كما في مصحف المدينة. وفهرسُ quran-api يسمّيها برسمٍ آخر
+    («الدهر» و«المؤمن» و«الْاَنْعَامِ»)، فلا تُؤخذ منه */
+const SURA_NAMES = ("الفاتحة،البقرة،آل عمران،النساء،المائدة،الأنعام،الأعراف،الأنفال،التوبة،يونس،هود،يوسف،الرعد،إبراهيم،الحجر،النحل،الإسراء،الكهف،مريم،طه،الأنبياء،الحج،المؤمنون،النور،الفرقان،الشعراء،النمل،القصص،العنكبوت،الروم،لقمان،السجدة،الأحزاب،سبإ،فاطر،يس،الصافات،ص،الزمر،غافر،فصلت،الشورى،الزخرف،الدخان،الجاثية،الأحقاف،محمد،الفتح،الحجرات،ق،الذاريات،الطور،النجم،القمر،الرحمن،الواقعة،الحديد،المجادلة،الحشر،الممتحنة،الصف،الجمعة،المنافقون،التغابن،الطلاق،التحريم،الملك،القلم،الحاقة،المعارج،نوح،الجن،المزمل،المدثر،القيامة،الإنسان،المرسلات،النبإ،النازعات،عبس،التكوير،الانفطار،المطففين،الانشقاق،البروج،الطارق،الأعلى،الغاشية،الفجر،البلد،الشمس،الليل،الضحى،الشرح،التين،العلق،القدر،البينة،الزلزلة،العاديات،القارعة،التكاثر،العصر،الهمزة،الفيل،قريش،الماعون،الكوثر،الكافرون،النصر،المسد،الإخلاص،الفلق،الناس").split("،");
+
+/**
+ * موضعٌ واحد خالفت فيه نسخةُ quran-api ضبطَ المجمّع، وقد قوبلت كلُّها
+ * حرفاً حرفاً بنصّه الرسميّ (UthmanicHafs v3.0، ٢٠٢٦): سقط سكونُ
+ * الهمزة من «فَٱدَّٰرَٰءۡتُمۡ» في البقرة ٧٢.
+ */
+function fixQuran(obj) {
+  const a = obj.quran.find((x) => x.chapter === 2 && x.verse === 72);
+  const i = a.text.indexOf("رَ\u0670\u0654تُ");
+  if (i >= 0) a.text = a.text.slice(0, i) + "رَ\u0670ء\u06e1تُ" + a.text.slice(i + 6);
+  if (!a.text.includes("رَ\u0670ء\u06e1تُمۡ")) throw new Error("البقرة ٧٢ على غير المنتظر");
+  return obj;
+}
+
 /** فهرس السور: اسمٌ ومكان نزول وعدد آيات — يُختصر من ملفٍ ضخم */
 function shrinkMeta(obj) {
   const ch = obj && obj.chapters;
   if (!Array.isArray(ch) || ch.length !== 114) throw new Error("فهرس السور ناقص");
   return ch.map((c, i) => ({
     n: c.chapter,
-    name: (c.arabicname || "").replace(/^سُوْرَةُ\s*/, "").trim() || c.name,
+    name: SURA_NAMES[i],
     en: c.englishname || "",
     ayahs: SURA_AYAHS[i],
     place: c.revelation === "Mecca" ? "مكية" : "مدنية",
@@ -212,11 +229,24 @@ function shrinkPages(obj) {
 }
 
 /** الأذكار: تُحوَّل من صيغة الجدول إلى قائمة مفهومة، بمراجعها */
+/** هفواتُ ضبطٍ في المصدر، أكثرُها في آياتٍ يُستشهد بها. لا تُغيَّر كلمة */
+const AZKAR_FIX = [
+  [/مِنْ ا/g, "مِنَ ا"],                      // «مِنْ الشَّيْطَانِ»: تُفتح النون قبل أل
+  [/قَدِيرِ(?=\.)/g, "قَدِيرٌ"],                // «وهو على كلّ شيءٍ قديرٌ» كُتبت مكسورة
+  [/أَحَدٌۢ/g, "أَحَدٌ"],                        // ميمُ إقلابٍ ولا باءَ بعدها في الذكر
+  [/آَ/g, "آ"], [/عَلَىَ(?= )/g, "عَلَى"],      // فتحةٌ زائدة على مدّ
+  [/بِمَا شَاء(?= )/g, "بِمَا شَاءَ"],
+  [/حَنِيفَاً/g, "حَنِيفاً"],
+  [/وَ النَّاسِ/g, "وَالنَّاسِ"],
+  [/ـ{2,}/g, ""],                             // تطويلٌ للزينة داخل الكلمة
+];
+function fixAzkar(t) { for (const [a, b] of AZKAR_FIX) t = t.replace(a, b); return t; }
+
 function shrinkAzkar(obj) {
   const rows = obj && obj.rows;
   if (!Array.isArray(rows) || !rows.length) throw new Error("الأذكار فارغة");
   const out = rows.map((r) => ({
-    cat: r[0], text: r[1], virtue: r[2] || "", count: Number(r[3]) || 1, ref: r[4] || "",
+    cat: r[0], text: fixAzkar(r[1] || ""), virtue: r[2] || "", count: Number(r[3]) || 1, ref: r[4] || "",
   })).filter((z) => z.text && z.cat);
   if (out.length < 100) throw new Error("الأذكار أقلّ مما ينبغي: " + out.length);
   return out;
@@ -406,7 +436,7 @@ async function ensureData(log = () => {}, onStep = () => {}) {
 
       if (!src.binary) {
         const obj = JSON.parse(buf.toString("utf8"));
-        if (key === "quran") { verifyQuran(obj); toWrite = Buffer.from(JSON.stringify(obj)); }
+        if (key === "quran") { verifyQuran(obj); toWrite = Buffer.from(JSON.stringify(fixQuran(obj))); }
         else if (key === "muyassar" || key === "jalalayn") {
           verifyTafsir(obj); toWrite = Buffer.from(JSON.stringify(obj));
         } else if (key === "meta") toWrite = Buffer.from(JSON.stringify(shrinkMeta(obj)));
@@ -436,6 +466,6 @@ module.exports = {
   SOURCES, SURA_AYAHS, TOTAL_AYAHS, JUZ_PAGES, TOTAL_PAGES, DATA, AUDIO,
   RECITERS, globalAyah, audioUrl, probeUrl, probeReciters,
   ayahFile, haveAyah, fetchAyah, suraSaved,
-  ensureData, verifyQuran, verifyTafsir, shrinkMeta, shrinkAzkar, shrinkPages,
+  ensureData, verifyQuran, fixQuran, verifyTafsir, shrinkMeta, SURA_NAMES, fixAzkar, shrinkAzkar, shrinkPages,
   have, readJson, qibla, distanceToKaaba, prayerTimes, hhmm, METHODS,
 };

@@ -3455,7 +3455,7 @@ function wakeTv(btn){
     const rows = [];
     let textLines = 0, heads = 0, bsmls = 0;
     for (const ln of pg.lines){
-      if (ln.h !== undefined){ heads++; if (ln.b) bsmls++; }
+      if (!ln.g){ if (ln.h !== undefined) heads++; if (ln.b) bsmls++; }
       else textLines++;
     }
     const sheet = $("qSheet");
@@ -3484,7 +3484,8 @@ function wakeTv(btn){
     body.appendChild(pageBox);
 
     for (const ln of pg.lines){
-      if (ln.h !== undefined){
+      if (!ln.g){
+        if (ln.h !== undefined){
         const su = D.suras[ln.h - 1];
         const h = document.createElement("div");
         h.className = "qsura";
@@ -3492,16 +3493,17 @@ function wakeTv(btn){
         b.textContent = "سورة " + bare(su.name);
         h.appendChild(b);
         pageBox.appendChild(h);
+        }
         if (ln.b){
           const bs = document.createElement("div");
           bs.className = "qbsml";
-          bs.textContent = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+          bs.textContent = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
           pageBox.appendChild(bs);
         }
         continue;
       }
       const div = document.createElement("div");
-      div.className = "qline" + (ln.w < pg.mw * 0.86 ? " qshort" : "");
+      div.className = "qline" + (pg.c || ln.w < pg.mw * 0.955 ? " qshort" : "");
       div.style.fontFamily = name;
       div.style.fontSize = F.toFixed(2) + "px";
       for (const seg of ln.g){
@@ -3661,9 +3663,9 @@ function wakeTv(btn){
   const TJ_MARK  = /[ً-ٰٟۖ-ࣰۭ-ࣿ]/;
   // السكتة (٠٦DC) علامةُ نطقٍ تلحق الحرف، لا علامةَ وقفٍ قائمةً بذاتها
   const TJ_STOP  = /[ۖ-ۛ۝۞۩]/;
-  const TJ_SUKUN = /[ْۡ]/;
+  const TJ_SUKUN = /\u06e1/;            // و٠٦٥٢ دائرةُ الحرف الذي لا يُنطق، لا سكون
   const TJ_SHAD  = /ّ/;
-  const TJ_MADDA = /[ٓۤ]/;
+  const TJ_MADDA = /\u0653/;            // و٠٦E4 خطُّ السجدة لا مدّة
   const TJ_TANZ  = /[ً-ٍ]/;                    // تنوينٌ مركَّب — اظهار
   const TJ_TANO  = /[ࣰٖٗٞ-ࣲ]/;  // مفتوحٌ متتالٍ — إدغام/إخفاء
   const TJ_TANW  = /[ً-ࣰٍٖٗٞ-ࣲ]/;
@@ -3758,14 +3760,28 @@ function wakeTv(btn){
     return R;
   }
 
+  /** حرفُ مدٍّ يسقط في الوصل: تليه همزةُ وصلٍ بلا علامة وقف، أو عليه ٠٦E0 */
+  function tjDrop(L, i, end){
+    const isMadd = TJ_MADDL.includes(L[i].base) || TJ_SMALL.includes(L[i].base);
+    if (!isMadd || i >= end || /[\u0653\u064e-\u0651\u06e1]/.test(L[i].marks)) return false;
+    if (/\u06e0/.test(L[i].marks)) return true;
+    let j = i + 1;
+    if (L[j].base === "ا" && /\u0652/.test(L[j].marks)) j++;      // ألفُ «قَالُواْ»
+    return j < L.length - 1 && L[j].base === " " && L[j + 1].base === TJ_WASL;
+  }
+
   /** حكمُ الحرف من علاماته وحدها */
-  function tjClass(L, prev, full){
+  function tjClass(L, prev, full, drop, last){
     const b = L.base, m = L.marks;
     if (TJ_STOP.test(b)) return "";
-    if (TJ_MADDA.test(m)) return "tj-madd";
-    if (TJ_SMALL.includes(b)) return "tj-maddn";
+    // «ٱلۡأٓخِرَة»: همزةٌ فوق الألف ومدّة — مدُّ بدلٍ حركتان كالطبيعيّ
+    if (TJ_MADDA.test(m)) return /^[اأ]$/.test(b) && (b === "أ" || /\u0654/.test(m)) ? "tj-maddn" : "tj-madd";
+    // ما يسقط لفظُه وصلاً لا يُلوَّن مدّاً: «فِي ٱلۡأَرۡضِ» و«أَنَا۠»
+    if (drop) return full && TJ_SHAD.test(m) ? "tj-shadda" : "";
+    if (TJ_SMALL.includes(b)) return /[\u064e-\u0650]/.test(m) ? "" : "tj-maddn";
+    if (/\u06e7/.test(m) && !/[\u064e\u064f\u0651]/.test(m)) return "tj-maddn";   // «إِبۡرَٰهِـۧمَ»
     if (TJ_GHUN.includes(b) && TJ_SHAD.test(m)) return "tj-ghunna";
-    if (TJ_QALQ.includes(b) && TJ_SUKUN.test(m)) return "tj-qalqala";
+    if (TJ_QALQ.includes(b) && (TJ_SUKUN.test(m) || last)) return "tj-qalqala";   // وآخرُ الآية يُوقف عليه
     if (TJ_MADDL.includes(b) && !TJ_VOWEL.test(m) && prev){
       const pm = prev.marks;
       if ((b === "ا" || b === "ى") && pm.includes(TJ_FATHA)) return "tj-maddn";
@@ -3788,11 +3804,13 @@ function wakeTv(btn){
     const R = mode >= 1 ? tjRules(L) : new Map();
     let buf = "";
     const flush = () => { if (buf){ frag.appendChild(document.createTextNode(buf)); buf = ""; } };
+    let end = L.length - 1;
+    while (end > 0 && (/[\s\u200f]/.test(L[end].base) || TJ_STOP.test(L[end].base))) end--;
     for (let i = 0; i < L.length; i++){
       // حكمُ التلاوة يعلو على علامة الضبط: هو المقصود من المصحف المجوَّد
       let cls = R.get(i) || "";
       if (cls === "tj-izhar") cls = "";
-      if (!cls) cls = tjClass(L[i], i ? L[i - 1] : null, mode === 2);
+      if (!cls) cls = tjClass(L[i], i ? L[i - 1] : null, mode === 2, tjDrop(L, i, end), i === end);
       if (!cls){ buf += L[i].raw; continue; }
       flush();
       const el = document.createElement("i");
@@ -3821,6 +3839,7 @@ function wakeTv(btn){
   const JOIN_ALEF = /([ٖٗٞ]) ([اى][ؐ-ًؚ-ٰٟۖ-ۭ]*)(?=\s|$)/g;
   const forDisplay = (t) => String(t)
     .replace(/[ࣰ-ࣲ]/g, (c) => OPEN_TANWEEN[c])
+    .replace(/\u065c/g, "\u06ea")                 // نقطةُ الإمالة في «مَجۡر۪ىٰهَا» برمزها في الخطّ
     .replace(JOIN_ALEF, "$1$2");
 
   /** آياتُ صفحةٍ من ٦٠٤، بحدود مصحف المدينة كما نُزّلت وقيست */
@@ -3916,7 +3935,7 @@ function wakeTv(btn){
           if (a.chapter !== 1 && a.chapter !== 9){
             const bs = document.createElement("div");
             bs.className = "qbsml";
-            const bsT = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+            const bsT = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
             if (tajweed) bs.appendChild(tjFrag(bsT, tajweed)); else bs.textContent = bsT;
             body.appendChild(bs);
           }

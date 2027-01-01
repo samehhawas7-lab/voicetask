@@ -9,15 +9,21 @@ islam.verifyQuran(readJ("quran.json"));
 islam.verifyTafsir(readJ("tafsir-muyassar.json"));
 islam.verifyTafsir(readJ("tafsir-jalalayn.json"));
 if (readJ("pages.json").length !== 604) throw new Error("الصفحات ليست ٦٠٤");
-// بصمات النصوص كما روجعت على مصدرها حرفاً بحرف في 2027-01-01
-const SHA = { "quran.json": "13a4668ca04e60898ee3922affa62a8a1d1a76d60f6e6f8431718eaa8a0e776d",
+// بصمات ما رُوجع في 2027-01-01: نصُّ القرآن على نصّ المجمّع (UthmanicHafs v3.0)،
+// والأسطرُ على quran.com وعروض الخطوط، والتفسيران والأذكار على مصادرها
+const SHA = { "quran.json": "5a5545feddbf2a3cdd258c644b094d9f2c2859fbe2ab60c57e70029c4367f561",
   "tafsir-muyassar.json": "aa94adab346e18f7dab9e5df08058abd6a61d74554676e7c3c4eed5cfc449d59",
-  "tafsir-jalalayn.json": "088730319f32ee210dc917a3c1339593e46d5b93663cea75dc2cf74b68c4fcc9" };
+  "tafsir-jalalayn.json": "088730319f32ee210dc917a3c1339593e46d5b93663cea75dc2cf74b68c4fcc9",
+  "suras.json": "def399d444e37c74a0cd5e7b8d8b83dcb879396866e3224588d2b17ff80fc5c4",
+  "pages.json": "3e61e1c3acd444ac7bc497c893509d827105389c40d99ce4f6a4126991fd2636",
+  "azkar.json": "d7973bc5d3ecd862e127f232fa1abdc3e5857ed8a56a525868c70ac06e351bff",
+  "mushaf-pages.json": "9d6f85b910f9188d9abba4ba4753dc00c6dd999f654370640c9023aabad39736" };
 for (const f in SHA) {
   const h = crypto.createHash("sha256").update(fs.readFileSync(path.join(src, "data", f))).digest("hex");
   if (h !== SHA[f]) throw new Error("تغيّر النصّ المراجَع: " + f);
 }
 const qcf = readJ("mushaf-pages.json").pages.filter((p) => p.mode === "qcf");
+if (qcf.length !== 604) throw new Error("الصفحات المصوَّرة ليست ٦٠٤");
 for (const p of qcf) if (!fs.existsSync(path.join(src, "data", "qcf", p.font))) throw new Error("خطٌّ ناقص: " + p.font);
 // كلّ آيةٍ يجب أن تظهر في صفحتها: مصوَّرةً بأشكالها أو نصّاً، بلا ناقصٍ ولا مكرَّر
 {
