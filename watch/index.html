@@ -686,7 +686,10 @@ function loadHls(){
   });
   return hlsLoading;
 }
+// إن لم يبدأ البثّ خلال المهلة: المشغّل المدمج في الجهاز، ثم رسالة بالسبب بدل دوران بلا نهاية
+var startT = null, START_MS = 14000;
 function stopPlayer(){
+  clearTimeout(startT);
   if (hls){ hls.destroy(); hls = null; }
   video.removeAttribute("src"); video.load();
 }
@@ -707,19 +710,41 @@ function play(c){
   // أجهزة Apple تشغّل HLS بمشغّلها المدمج، وهو لا يحتاج إذن CORS من خادم القناة
   var apple = /Apple/.test(navigator.vendor || "") && !!video.canPlayType("application/vnd.apple.mpegurl");
   if (!isHls || !hasMSE || apple){
-    video.src = c.url; tryPlay(); return;
+    video.src = c.url; tryPlay(); armStart(); return;
   }
+  var native = false, recovered = 0, why = "";
+  function armStart(){
+    clearTimeout(startT);
+    startT = setTimeout(function(){ if (current === c) toNative(why || "لا يبدأ"); }, START_MS);
+  }
+  function toNative(reason){
+    if (current !== c) return;
+    why = reason;
+    if (native || !isHls || !video.canPlayType("application/vnd.apple.mpegurl")){
+      clearTimeout(startT);
+      return showError("القناة لا تبدأ على هذا الجهاز", "البثّ يصل لكنه لا يعمل هنا. جرّب قناة أخرى، أو نسخة أخرى من القناة نفسها.", (native ? "native" : "hls.js") + " · " + why);
+    }
+    native = true;
+    if (hls){ hls.destroy(); hls = null; }
+    video.src = c.url; tryPlay(); armStart();
+  }
+  armStart();
   loadHls().then(function(Hls){
     if (current !== c) return;
-    if (!Hls.isSupported()){ video.src = c.url; tryPlay(); return; }
+    if (native) return; // تأخّر تحميل المشغّل وبدأ البديل
+    if (!Hls.isSupported()){ native = true; video.src = c.url; tryPlay(); return; }
     hls = new Hls(onTV ? {enableWorker:true, lowLatencyMode:false, backBufferLength:10, maxBufferLength:20, maxMaxBufferLength:30}
                      : {enableWorker:true, lowLatencyMode:true, backBufferLength:30});
     hls.on(Hls.Events.ERROR, function(_, d){
       if (!d.fatal) return;
-      if (d.type === Hls.ErrorTypes.MEDIA_ERROR){ hls.recoverMediaError(); return; }
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR){
+        why = d.details;
+        if (recovered++ < 2) hls.recoverMediaError(); else toNative(d.details);
+        return;
+      }
       if (d.type === Hls.ErrorTypes.NETWORK_ERROR && video.canPlayType("application/vnd.apple.mpegurl")){
         // محاولة أخيرة بالمشغّل المدمج في المتصفّح (لا يحتاج CORS)
-        hls.destroy(); hls = null; video.src = c.url; tryPlay(); return;
+        toNative(d.details); return;
       }
       if (d.type === Hls.ErrorTypes.NETWORK_ERROR) diagnose(c, "hls.js", d.details + (d.response && d.response.code ? " " + d.response.code : ""));
       else showError("تعذّر تشغيل القناة", "صيغة البثّ غير مدعومة.", "hls.js · " + d.details);
@@ -733,12 +758,13 @@ function tryPlay(){
   var p = video.play();
   if (p && p.catch) p.catch(function(err){
     if (err && err.name === "NotAllowedError"){
+      clearTimeout(startT);
       setOverlay('<div class="msg"><b>اضغط للتشغيل</b>المتصفّح يحتاج ضغطة منك قبل تشغيل الصوت.</div>');
       $("overlay").firstChild.onclick = function(){ setOverlay(""); video.play(); };
     }
   });
 }
-video.addEventListener("playing", function(){ setOverlay(""); });
+video.addEventListener("playing", function(){ clearTimeout(startT); setOverlay(""); });
 video.addEventListener("waiting", function(){ if (current) setOverlay('<div class="spinner"></div>'); });
 video.addEventListener("error", function(){
   if (hls || !current || !video.getAttribute("src")) return;
@@ -746,7 +772,7 @@ video.addEventListener("error", function(){
   diagnose(current, "native", me ? "MEDIA_ERR " + me.code + (me.message ? " " + me.message : "") : "error");
 });
 function setOverlay(html){ $("overlay").innerHTML = html; }
-function showError(t, d, tech){ autoSkip(); setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+(tech ? '<span class="tech">'+esc(tech)+'</span>' : '')+'</div>'); }
+function showError(t, d, tech){ clearTimeout(startT); autoSkip(); setOverlay('<div class="msg err"><b>'+esc(t)+'</b>'+esc(d)+(tech ? '<span class="tech">'+esc(tech)+'</span>' : '')+'</div>'); }
 // سطر تقني صغير يساعد على معرفة سبب الفشل: المشغّل، نوع الخطأ، ورمز ردّ الخادم إن أمكن قراءته
 function diagnose(c, player, detail){
   var host = ""; try{ host = new URL(c.url).host; }catch(e){}
