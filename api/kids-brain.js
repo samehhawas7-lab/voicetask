@@ -137,7 +137,13 @@ module.exports = async function(req,res){
           body:JSON.stringify({ model:CLAUDE_MODEL, max_tokens:150, system:SYSTEM,
             messages: buildClaudeMsgs(history, userTurn) })
         });
-        if(ar.ok){ var aj=await ar.json(); reply=((aj.content&&aj.content[0]&&aj.content[0].text)||"").trim(); if(reply) by="claude"; }
+        if(ar.ok){
+          var aj=await ar.json(), txt="";
+          if(aj && Array.isArray(aj.content)){ for(var k=0;k<aj.content.length;k++){ var bl=aj.content[k]; if(bl && bl.type==="text" && bl.text) txt+=bl.text; } }
+          reply=txt.trim();
+          if(reply) by="claude";
+          else cerr="claude empty "+((aj&&aj.stop_reason)||"")+" ["+((aj&&aj.content&&aj.content.map(function(c){return c&&c.type;}).join(","))||"")+"]";
+        }
         else { cerr="claude "+ar.status+" "+(await ar.text().catch(function(){return"";})).slice(0,120); }
       }catch(e){ cerr="claude "+(e&&e.message||e); }
     }
