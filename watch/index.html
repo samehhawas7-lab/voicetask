@@ -90,7 +90,7 @@ video::cue{background:rgba(0,0,0,.72);color:#fff;font-size:22px;line-height:1.35
 .app.full .side{display:none}
 .app.full.listopen .side{display:flex;position:fixed;top:0;bottom:0;right:0;inset-block:0;inset-inline-start:0;width:380px;z-index:5;box-shadow:0 0 40px rgba(0,0,0,.6)}
 /* ---------- النوافذ ---------- */
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:min(560px,94vw)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:560px;width:min(560px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg{padding:20px}
 .dlg h2{margin:0 0 4px;font-size:19px}
@@ -129,17 +129,17 @@ html.tv .sgrid button{font-size:1.6vw;padding:.8vw 1.2vw}
 .gp .now{color:var(--text);opacity:.85}
 .pg{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
 .pg i{display:block;height:100%;background:var(--accent)}
-.osd{max-width:min(70%,620px)}
+.osd{max-width:70%;max-width:min(70%,620px)}
 .osd .ep{font-size:14px;margin-top:6px;line-height:1.6}
 .osd .ep span{color:var(--muted)}
 .osd .pg{width:220px}
-#dlgGuide{width:min(760px,96vw)}
+#dlgGuide{width:760px;width:min(760px,96vw)}
 .gh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .gh .thumb{width:48px;height:48px}
 .gh .gt{flex:1;min-width:0}
 .gh .gt b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh .gt span{font-size:13px;color:var(--muted)}
-.plist{max-height:min(60vh,520px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;outline:none}
+.plist{max-height:60vh;max-height:min(60vh,520px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;outline:none}
 .plist:focus-visible{border-color:var(--accent)}
 .day{position:sticky;top:0;background:var(--panel2);font-size:13px;color:var(--muted);padding:6px 12px;border-bottom:1px solid var(--line)}
 .pr{display:flex;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -200,8 +200,17 @@ html.tv .msg b{font-size:2.2vw}
 html.tv .msg .tech{font-size:1.1vw}
 html.tv .spinner{width:5vw;height:5vw}
 html.tv .toast{font-size:1.8vw;padding:1vw 2vw;bottom:6vh;border-radius:1vw}
-html.tv dialog{width:min(70vw,1100px);font-size:1.5vw}
+html.tv dialog{width:70vw;width:min(70vw,1100px);font-size:1.5vw}
 html.tv #dlgGuide{width:80vw}
+/* مربع ربط الجوال يسعه الشاشة كاملاً بأزراره */
+html.tv #dlgLink .dlg{padding:3vh 2.5vw}
+html.tv #dlgLink #lkQr{width:38vh!important;margin:1vh auto!important}
+html.tv #dlgLink #lkCode{font-size:2.2vw!important}
+/* «اختر قناة» في الجزء الظاهر من الشاشة، لا خلف القائمة */
+html.tv .app.full.listopen .overlay{right:40vw}
+/* متصفحات تلفزيون لا تعرف gap في flex: مسافة بين العناصر بدلاً منها */
+html.nogap .ch>*+*,html.nogap .checkbar>*+*{margin-right:1vw}
+html.nogap .groups>*+*,html.nogap .brand>*+*,html.nogap .row>*+*,html.nogap .bar>*+*{margin-right:.7vw}
 html.tv .dlg{padding:2.5vw}
 html.tv .dlg h2{font-size:2.2vw}
 html.tv .dlg p.hint,html.tv .field span,html.tv .status{font-size:1.35vw}
@@ -398,6 +407,12 @@ var ALL = "__all", FAV = "__fav";
 // داخل تطبيق webOS على التلفزيون (أو عند فتح الصفحة بـ ?tv=1)
 var onTV = /[?&]tv=1/.test(location.search) || /Web0S|webOS|Tizen|SmartTV|SMART-TV|NetCast|HbbTV/i.test(navigator.userAgent);
 if (onTV) document.documentElement.classList.add("tv");
+// webOS القديم يرسم gap في grid ولا يرسمه في flex: نقيسه بدل أن نخمّن من رقم المتصفح
+(function(){
+  var b = document.createElement("div"); b.style.cssText = "display:flex;flex-direction:column;gap:1px;position:absolute;visibility:hidden";
+  b.appendChild(document.createElement("i")); b.appendChild(document.createElement("i"));
+  document.body.appendChild(b); if (b.scrollHeight !== 1) document.documentElement.classList.add("nogap"); document.body.removeChild(b);
+})();
 // قنوات أجنبية مجانية من خوادم جهاتها الرسمية (tvg-id متوافق مع أدلّة iptv-org/epg)
 var FOREIGN_GROUP = "قنوات أجنبية";
 var FOREIGN = [
