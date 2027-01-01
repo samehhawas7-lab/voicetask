@@ -130,7 +130,11 @@ function cleanCmd(cmd) {
     switch (c) {
       case "btn": if (!BTN.test(str(a.k, 12))) return null; args = { k: str(a.k, 12) }; break;
       case "vol": args = { d: a.d < 0 ? -1 : 1 }; break;
-      case "app": if (!/^[\w.-]{1,80}$/.test(str(a.id, 80))) return null; args = { id: str(a.id, 80) }; break;
+      case "app": if (!/^[\w.-]{1,80}$/.test(str(a.id, 80))) return null; args = { id: str(a.id, 80) };
+        if (a.u != null) { const u = str(a.u, 300); if (!/^https:\/\/[^\s"'<>\\]+$/.test(u)) return null; args.u = u; }
+        else if (a.p != null) { const p = str(a.p, 200); if (!/^[\w\-=&?.:\/%]+$/.test(p)) return null; args.p = p; }
+        break;
+      case "close": if (!/^[\w.-]{1,80}$/.test(str(a.id, 80))) return null; args = { id: str(a.id, 80) }; break;
       case "power": args = { on: !!a.on }; break;
       case "screen": args = { on: !!a.on }; break;
       case "media": if (MEDIA.indexOf(a.k) < 0) return null; args = { k: a.k }; break;
@@ -140,7 +144,7 @@ function cleanCmd(cmd) {
       case "del": args = { n: int(a.n, 1, 50) || 1 }; break;
       // لوحة اللمس: حركة المؤشر مجمّعة
       case "move": { const dx = int(a.dx, -600, 600), dy = int(a.dy, -600, 600); if (dx === null || dy === null || (!dx && !dy)) return null; args = { dx, dy }; break; }
-      case "mute": case "webtv": case "ping": case "enter": case "click": break;
+      case "mute": case "webtv": case "ping": case "enter": case "click": case "pair": case "restart": break;
       default: return null;
     }
   }

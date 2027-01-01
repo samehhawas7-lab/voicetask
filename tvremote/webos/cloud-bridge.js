@@ -41,8 +41,27 @@ const PERMS = ["LAUNCH","LAUNCH_WEBAPP","APP_TO_APP","CLOSE","TEST_OPEN","TEST_P
   "ADD_LAUNCHER_CHANNEL","SET_CHANNEL_SKIP","CONTROL_CHANNEL_BLOCK","DELETE_SELECT_CHANNEL",
   "CONTROL_CHANNEL_GROUP","SCAN_TV_CHANNELS","CONTROL_TV_POWER","CONTROL_WOL"];
 const SIGNATURE = "eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==";
-const MANIFEST = { manifestVersion: 1, appVersion: "1.1", signed: SIGNED, permissions: PERMS,
+// البطاقة الأولى: قائمتا الأذونات فيها مختلفتان، فيمنح هذا التلفزيون أذوناتٍ أضيق بلا بيان
+// (صوت وتشغيل فقط، بلا أسهم ولا تطبيقات). تبقى لمن أُقرن بها حتى يُطلب إقرانٌ جديد.
+const OLD_CARD = { manifestVersion: 1, appVersion: "1.1", signed: SIGNED, permissions: PERMS,
   signatures: [{ signatureVersion: 1, signature: SIGNATURE }] };
+// البطاقة الكاملة: القائمتان متطابقتان — وهي التي فتحت قناة الأزرار على هذا التلفزيون (انظر tv-app.js وTERMUX.md)
+const CARD = 2;
+const FULL = ["TEST_SECURE","TEST_OPEN","TEST_PROTECTED","CONTROL_INPUT_TEXT",
+    "CONTROL_MOUSE_AND_KEYBOARD","CONTROL_INPUT_JOYSTICK","CONTROL_INPUT_TV",
+    "CONTROL_INPUT_MEDIA_PLAYBACK","CONTROL_INPUT_MEDIA_RECORDING","READ_INPUT_DEVICE_LIST",
+    "READ_INSTALLED_APPS","READ_LGE_SDX","READ_NOTIFICATIONS","SEARCH","WRITE_SETTINGS",
+    "WRITE_NOTIFICATION_ALERT","WRITE_NOTIFICATION_TOAST","CONTROL_POWER","CONTROL_TV_POWER",
+    "CONTROL_TV_SCREEN","CONTROL_TV_STANBY","CONTROL_AUDIO","CONTROL_DISPLAY","CONTROL_WOL",
+    "READ_CURRENT_CHANNEL","READ_RUNNING_APPS","READ_APP_STATUS","READ_UPDATE_INFO",
+    "UPDATE_FROM_REMOTE_APP","READ_LGE_TV_INPUT_EVENTS","READ_TV_CURRENT_TIME",
+    "READ_TV_CHANNEL_LIST","READ_NETWORK_STATE","READ_POWER_STATE","READ_SETTINGS",
+    "LAUNCH","LAUNCH_WEBAPP","APP_TO_APP","CLOSE","READ_COUNTRY_INFO","CONTROL_USER_INFO",
+    "CONTROL_BLUETOOTH","CHECK_BLUETOOTH_DEVICE","CONTROL_TIMER_INFO","STB_INTERNAL_CONNECTION"];
+const FULL_CARD = { manifestVersion: 1, appVersion: "1.1", signed: Object.assign({}, SIGNED, { permissions: FULL }),
+  permissions: FULL, signatures: [{ signatureVersion: 1, signature: SIGNATURE }] };
+// webOS الأحدث يحظر شهادة البطاقة الموقّعة (403 blacklisted)، فيُعاد الطلب بلا توقيع
+const PLAIN_CARD = { manifestVersion: 1, appVersion: "1.1", permissions: FULL };
 
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function cleanToken(v) {
@@ -91,8 +110,8 @@ function createBridge(opts) {
   const SITE = (opts.site || "https://voicetask-swart.vercel.app").replace(/\/+$/, "");
   const API = SITE + "/api/tv-cmd";
   const FAST = 1500, SLOW = 9000;   // أقل من عمر الأمر (10 ثوانٍ) حتى لا ينتهي أول أمر قبل سحبه
-  let saved = Object.assign({ token: "", clientKey: "" }, opts.store.get() || {});
-  let timer = null, running = false, stopped = true;
+  let saved = Object.assign({ token: "", clientKey: "", card: 0 }, opts.store.get() || {});
+  let timer = null, running = false, stopped = true, polled = false;
   let ws = null, ready = false, connecting = null, pending = new Map(), seq = 0;
   let pointer = null, pointerOk = null, pointerWhy = "";
   let done = [], lastSt = "", lastStAt = 0, fail = null, shot = null, shotBusy = false;
@@ -130,14 +149,17 @@ function createBridge(opts) {
     })().finally(() => { connecting = null; });
     return connecting;
   }
-  function open(url) {
+  // fresh: إقرانٌ جديد بالبطاقة الكاملة يظهر طلبُه على الشاشة، والمفتاح القديم يبقى حتى يُوافَق
+  function open(url, fresh, plain) {
+    const key = fresh ? "" : saved.clientKey;
+    const card = plain ? PLAIN_CARD : (key && saved.card !== CARD) ? OLD_CARD : FULL_CARD;
     return new Promise((resolve, reject) => {
       const s = new WebSocket(url, { rejectUnauthorized: false, handshakeTimeout: 6000 });
       // الإقران أول مرة ينتظر موافقة على شاشة التلفزيون
       const t = setTimeout(() => { status.prompt = false; try { s.close(); } catch {} reject(new Error("لم تتم الموافقة على التلفزيون")); }, 60000);
       s.on("open", () => {
-        const payload = { forcePairing: false, pairingType: "PROMPT", manifest: MANIFEST };
-        if (saved.clientKey) payload["client-key"] = saved.clientKey;
+        const payload = { forcePairing: false, pairingType: "PROMPT", manifest: card };
+        if (key) payload["client-key"] = key;
         s.send(JSON.stringify({ type: "register", id: "reg0", payload }));
       });
       s.on("message", (raw) => {
@@ -148,13 +170,15 @@ function createBridge(opts) {
           }
           if (m.type === "registered") {
             clearTimeout(t); status.prompt = false;
-            const key = m.payload && m.payload["client-key"];
-            if (key && key !== saved.clientKey) { saved.clientKey = key; opts.store.set(saved); }
+            const got = m.payload && m.payload["client-key"];
+            if (got && (got !== saved.clientKey || !key)) { saved.clientKey = got; if (!key) saved.card = CARD; opts.store.set(saved); }
             ws = s; ready = true; pointer = null; pointerOk = null;
             log("cloud bridge: TV connected at " + url);
             return resolve();
           }
-          if (m.type === "error") { clearTimeout(t); try { s.close(); } catch {} return reject(new Error(m.error || "رفض الإقران")); }
+          if (m.type === "error") { clearTimeout(t); try { s.close(); } catch {}
+            if (!plain && card !== OLD_CARD && /blacklist/i.test(m.error || "")) return open(url, fresh, true).then(resolve, reject);
+            return reject(new Error(m.error || "رفض الإقران")); }
           return;
         }
         const p = pending.get(m.id);
@@ -168,7 +192,27 @@ function createBridge(opts) {
       });
     });
   }
+  // إقرانٌ جديد بأذوناتٍ كاملة — بطلبٍ صريح فقط، لأن السؤال يظهر فوق ما يُعرض على الشاشة
+  function repair() {
+    if (status.pairing) return;
+    status.pairing = true; pairWhy = "";
+    const before = connecting || Promise.resolve();
+    const job = before.catch(() => {}).then(async () => {
+      const urls = tvUrls(), prev = ws;
+      ws = null; ready = false; closePointer();
+      if (prev) { try { prev.close(); } catch {} }
+      let last = new Error("ما وجدت التلفزيون في الشبكة");
+      for (const u of urls) {
+        try { await open(u, true); apps = null; appsWhy = ""; log("cloud bridge: paired with the full card"); return; }
+        catch (e) { last = e; if (!/ECONN|EHOST|ETIMEDOUT|handshake|hang up|TLS|SSL/i.test(e.message)) break; }   // رُفض أو انتهت المهلة: لا نسأل مرتين
+      }
+      throw last;
+    }).catch((e) => { pairWhy = e.message; throw e; })
+      .finally(() => { status.pairing = false; status.prompt = false; if (connecting === job) connecting = null; });
+    connecting = job; job.catch(() => {});
+  }
   function ask(uri, payload, timeout) {
+    if (status.pairing) return Promise.reject(new Error("بانتظار الموافقة على شاشة التلفزيون"));
     return connect().then(() => new Promise((resolve, reject) => {
       const id = "b" + (++seq);
       const t = setTimeout(() => { if (pending.delete(id)) reject(new Error("التلفزيون لم يرد")); }, timeout || 6000);
@@ -228,7 +272,7 @@ function createBridge(opts) {
     try { const v = await ask("ssap://audio/getVolume"); m = !!(v.muted || v.mute || (v.volumeStatus && v.volumeStatus.muteStatus)); } catch {}
     return ask("ssap://audio/setMute", { mute: !m });
   }
-  let apps = null, appsAt = 0;
+  let apps = null, appsAt = 0, appsWhy = "", pairWhy = "";
   async function launchPoints() {
     if (apps && Date.now() - appsAt < 600000) return apps;
     const r = await ask("ssap://com.webos.applicationManager/listLaunchPoints");
@@ -238,9 +282,11 @@ function createBridge(opts) {
   const KINDS = { youtube: /youtube/i, netflix: /netflix/i, livetv: /livetv|live\s*tv/i, browser: /browser/i,
     input: /inputcommon|externalinput|hdmi/i, settings: /settings/i };
   async function appId(kind) {
-    const list = await launchPoints().catch(() => []);
-    if (list.some((a) => a.id === kind)) return kind;
+    let list; try { list = await launchPoints(); } catch { list = null; }
     const re = KINDS[kind];
+    if (!re && (!list || !list.length)) return kind;      // القائمة ممنوعة: نجرّب المعرّف كما أُرسل
+    if (!list) list = [];
+    if (list.some((a) => a.id === kind)) return kind;
     const hit = re && list.find((a) => re.test(a.id) || re.test(a.title || ""));
     if (!hit) throw new Error("التطبيق غير موجود على التلفزيون");
     return hit.id;
@@ -272,7 +318,16 @@ function createBridge(opts) {
       case "btn": return button(a.k);
       case "vol": return ask(a.d < 0 ? "ssap://audio/volumeDown" : "ssap://audio/volumeUp");
       case "mute": return toggleMute();
-      case "app": return launch(await appId(a.id));
+      case "app": {
+        // فتح رابط في المتصفح (target) أو محتوى داخل تطبيق (contentId)
+        const id = await appId(a.id);
+        return launch(id, a.u ? { target: a.u } : a.p ? { contentId: a.p } : null);
+      }
+      case "close": return ask("ssap://system.launcher/close", { id: a.id });
+      case "pair": return repair();
+      case "restart":
+        if (!opts.restart) throw new Error("التحديث عن بُعد غير متاح على هذا الجهاز");
+        return void opts.restart();
       case "webtv": {
         const list = await launchPoints().catch(() => []);
         if (list.some((x) => x.id === "com.voicetask.tv")) return launch("com.voicetask.tv");
@@ -301,15 +356,17 @@ function createBridge(opts) {
   }
 
   async function buildState() {
-    const st = { v: 1, on: ready, ptr: pointerOk, prompt: status.prompt || undefined };
+    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined };
     if (ready) {
       try { const f = await ask("ssap://com.webos.applicationManager/getForegroundAppInfo", null, 3000); st.app = f.appId || ""; } catch {}
       try { const v = await ask("ssap://audio/getVolume", null, 3000); st.vol = v.volume != null ? v.volume : (v.volumeStatus && v.volumeStatus.volume); st.mu = !!(v.muted || v.mute); } catch {}
       // تطبيقات التلفزيون لشبكة التطبيقات في ريموت الجوال (الاسم والمعرّف فقط)
       try {
         const list = await launchPoints();
-        st.apps = list.filter((x) => x && x.id && x.title).slice(0, 40).map((x) => [String(x.id).slice(0, 80), String(x.title).slice(0, 30)]);
-      } catch {}
+        st.apps = list.filter((x) => x && x.id && x.title).slice(0, 80).map((x) => [String(x.id).slice(0, 80), String(x.title).slice(0, 30)]);
+        appsWhy = "";
+      } catch (e) { appsWhy = e.message; }
+      if (appsWhy) st.appsWhy = appsWhy.slice(0, 80);
     }
     if (fail) st.fail = fail;
     return st;
@@ -343,10 +400,12 @@ function createBridge(opts) {
       for (const cmd of j.cmds || []) {
         if (seen.has(cmd.id) || j.now - cmd.t > 10000) continue;   // الأقدم من 10 ثوانٍ يُتجاهل
         seen.set(cmd.id, Date.now());
+        if ((cmd.c === "pair" || cmd.c === "restart") && !polled) { done.push(cmd.id); continue; }   // بقيّةٌ من قبل إعادة التشغيل: لا يُعاد تنفيذها
         try { await run(cmd); log("cloud bridge: " + cmd.c + " ok"); }
         catch (e) { fail = [cmd.id, e.message]; log("cloud bridge: " + cmd.c + " failed: " + e.message); }
         done.push(cmd.id);
       }
+      polled = true;
       for (const [id, t] of seen) if (Date.now() - t > 60000) seen.delete(id);
       if (j.wantShot && ready) await screenshot();
       next = done.length ? 200 : (j.fast || j.wantShot) ? FAST : SLOW;
