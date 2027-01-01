@@ -64,6 +64,8 @@
   /* لعبة «أنا جعان»: الأكل يتسحب لبطن بندق */
   .tray{z-index:6;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:520px;padding:6px;border-radius:24px;background:rgba(255,255,255,.7)}
   .tray span{font-size:clamp(38px,11vw,60px);line-height:1.2;text-align:center;touch-action:none;cursor:grab}
+  .tray.picks{grid-template-columns:repeat(3,1fr);gap:10px}
+  .picks button{font:inherit;font-size:clamp(38px,11vw,60px);font-weight:900;line-height:1.3;border:4px solid #e0a500;border-radius:22px;background:#ffd24d;color:#234;cursor:pointer;touch-action:manipulation}
   .tray span.gone{visibility:hidden}
   .tray span.drag{position:relative;z-index:30;cursor:grabbing}
 
@@ -163,6 +165,7 @@
   </div>
 
   <div class="tray" id="tray" hidden></div>
+  <div class="tray picks" id="picks" hidden></div>
   <div class="bodyCard" id="bodyCard" hidden>
     <svg id="kid" viewBox="18 4 264 388" aria-label="رسمة طفل">
       <g data-part="leg"><rect x="113" y="290" width="29" height="72" rx="13" fill="#f0bd93"/></g>
@@ -239,9 +242,15 @@
     <div id="dadSent" role="status"></div>
   </section>
   <section>
+    <h3>🎮 اللعب من غير مكالمة</h3>
+    <div>الأرقام وأجزاء الجسم باللمس، والكلام بصوت الجهاز أو بصوتك. مابيصرفش من رصيد OpenAI، بس بندق مابيسمعش ولا بيدردش.</div>
+    <button type="button" id="freeBtn"></button>
+  </section>
+  <section>
     <h3>🎤 صوت بابا</h3>
     <div>سجّل بصوتك، وبندق هيشغّله في وقته. التسجيل بيفضل على الجهاز ده بس.</div>
     <div id="clips"></div>
+    <details><summary>كلمات الدروس بصوتك (للعب من غير مكالمة)</summary><div id="words" style="margin-top:12px"></div></details>
     <div id="clipMsg" role="status"></div>
   </section>
   <section>
@@ -383,19 +392,22 @@
   // ---------- الاتصال ----------
   // رصيد OpenAI خلص: إعادة المحاولة مش هتفيد، لازم بابا يشحن
   function noCredit(t){ return /insufficient_quota|credit_balance|billing|no credits/i.test(String(t||"")); }
-  function outOfCredit(){ end("بندق محتاج شحن 🔋 نادي بابا!","no credit"); }
+  var brokeAt=0; // بعد 10 دقايق يجرّب المكالمة تاني، يمكن بابا شحن
+  function outOfCredit(){ brokeAt=Date.now(); end("بندق محتاج شحن 🔋 دوس الزرار ونلعب من غير مكالمة! 🎮","no credit"); }
+  function freeOn(){ return localStorage.getItem("kids_free")==="1"||Date.now()-brokeAt<10*60*1000; }
   function refused(r,kind){ return r.text().catch(function(){ return ""; }).then(function(t){ throw noCredit(t)?fail("credit","no credit"):fail(kind,kind+" "+r.status); }); }
   function fail(kind,detail){ var e=new Error(detail||kind); e.kind=kind; return e; }
   function send(c,o){ if(c.dc&&c.dc.readyState==="open") c.dc.send(JSON.stringify(o)); }
-  function setBtn(on){ callBtn.textContent=on?"✖ اقفل":"📞 كلّم بندق"; callBtn.setAttribute("aria-pressed",on?"true":"false"); }
+  function setBtn(on){ callBtn.textContent=on?"✖ اقفل":freeOn()?"🎮 العب مع بندق":"📞 كلّم بندق"; callBtn.setAttribute("aria-pressed",on?"true":"false"); }
 
   function start(){
     if(call) return;
-    if(!getCode()){ askCode(); return; }
+    if(!freeOn()&&!getCode()){ askCode(); return; }
     if(timeLeft()<=0){ say("خلصنا لعب النهارده! نكمّل بكرة 💙"); dbgln("day limit"); return; }
     var c=call={pc:null,dc:null,mic:null,gen:0,tries:0,live:false,everLive:false,wait:null,gone:null,silent:null,timers:[],hideAt:0,
       idle:0,quiet:false,turn:null,ending:false,text:"",said:false,noNum:0,quiz:0,item:"🍎",held:false,cheering:false,fails:0,due:null,cut:false,turnKey:"",busy:false,ask:false,talking:false,game:null,body:null,dad:false,base:"",lessons:{},report:null,lock:null,buf:[],last:""};
-    setBtn(true); setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
+    setBtn(true); if(freeOn()){ freeStart(c); return; }
+    setRobot("think"); setStatus("بتصل ببندق... 📞"); dbgln("connecting");
     try{ var pp=player.play(); if(pp&&pp.catch) pp.catch(function(){}); }catch(e){}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ micProblem({name:"browser-no-mic"}); return; }
     if(!window.RTCPeerConnection){ micProblem({name:"browser-no-webrtc"}); return; }
@@ -584,7 +596,7 @@
   function respond(c){ if(c.busy) c.ask=true; else { c.ask=false; c.busy=true; send(c,{type:"response.create"}); } }
   // حصلت حاجة محتاجة رد دلوقتي: يسيب اللي بيقوله ويرد عليها
   function nudge(c,text){
-    if(!c||!c.live) return;
+    if(!c||!c.live||c.free) return;
     tell(c,text);
     if(c.busy){ c.ask=true; send(c,{type:"response.cancel"}); }
     if(c.talking) send(c,{type:"output_audio_buffer.clear"});
@@ -614,7 +626,7 @@
   }
 
   // ---------- الشاشة: بندق أو رسمة الجسم ----------
-  var app=$("app"), tray=$("tray"), bodyCard=$("bodyCard"), kid=$("kid"), rings=$("rings"), partName=$("partName");
+  var app=$("app"), tray=$("tray"), picks=$("picks"), bodyCard=$("bodyCard"), kid=$("kid"), rings=$("rings"), partName=$("partName");
   function setView(v){
     var board=v==="body"; bodyCard.hidden=!board; app.classList.toggle("board",board);
     robot.setAttribute("viewBox",board?"46 6 128 140":"0 0 220 300");
@@ -632,6 +644,7 @@
     var c=call; if(c){ endGame(c); c.quiz=0; setDue(c,null); } clearBelly(); paintLesson();
     if(!c){ start(); return; }
     if(!c.live) return; // لسه بيتصل
+    if(c.free){ touched(c); freeLesson(c); return; }
     if(c.base) send(c,{type:"session.update",session:{type:"realtime",instructions:c.base+(lesson?"\n\n"+(c.lessons[lesson]||""):"")}});
     touched(c);
     nudge(c,lesson?"[الشاشة] بابا داس زرار درس "+(lesson==="body"?"أجزاء الجسم":"الأرقام من واحد لعشرة")+". ابدأه دلوقتي على طول.":"[الشاشة] بابا قفل الدرس. ارجعوا للدردشة العادية.");
@@ -664,6 +677,7 @@
   }
   kid.addEventListener("pointerdown",function(e){
     var g=e.target.closest&&e.target.closest("[data-part]"), c=call; if(!g||!c||!c.live) return;
+    if(c.free){ freeTouch(c,g.getAttribute("data-part")); return; }
     var hit=g.getAttribute("data-part"), b=c.body||(c.body={mode:"free",part:"",lock:0});
     if(b.mode==="ask"||Date.now()<b.lock) return; // مستنيين يقول الاسم، أو لمسة ورا لمسة
     b.lock=Date.now()+1200; touched(c);
@@ -679,7 +693,7 @@
   });
 
   // ---------- لعبة «أنا جعان» ----------
-  function endGame(c){ tray.hidden=true; tray.textContent=""; if(c&&c.game){ clearTimeout(c.game.t); c.game=null; } }
+  function endGame(c){ tray.hidden=picks.hidden=true; tray.textContent=picks.textContent=""; if(c&&c.game){ clearTimeout(c.game.t); c.game=null; } }
   function startGame(c,pic,want){
     setView("robot"); endGame(c); clearBelly(); c.quiz=0; c.held=true; c.noNum=0;
     c.game={pic:pic,want:want,got:0,t:null};
@@ -688,7 +702,7 @@
   }
   function feed(c,el){
     var g=c.game; if(!g||el.className==="gone") return;
-    el.className="gone"; g.got++; c.item=g.pic; showBelly(g.got,g.pic); touched(c);
+    el.className="gone"; g.got++; c.item=g.pic; showBelly(g.got,g.pic); touched(c); if(c.free) talk(c,[num(g.got)]);
     clearTimeout(g.t);
     // نستنى شوية يمكن لسه هيحط كمان
     g.t=setTimeout(function(){
@@ -697,6 +711,7 @@
       if(!ok&&g.told===g.got) return; g.told=g.got;
       remember("e","لعبة أنا جعان: طلب "+g.want+" وحط "+g.got+(ok?": صح":""));
       if(ok||more) endGame(c);
+      if(c.free){ freeFed(c,g,ok,more); return; }
       (ok?cheer.bind(null,c,true):nudge.bind(null,c))("[الشاشة] طلبت "+g.want+" وحط في بطنك "+g.got+(ok?". صح بالظبط!":more?". زيادة، واللعبة وقفت: عدّوهم سوا، وبعدها ابدأها تاني بنفس العدد.":". لسه ناقص "+(g.want-g.got)+"، واللعبة مستنياه يكمّل."));
     },g.got<g.want?6000:1500);
   }
@@ -717,6 +732,8 @@
 
   // ---------- صوت بابا: تسجيلات حقيقية على الجهاز، مش تقليد صوت ----------
   var CLIPS=[["ok1","لما يجاوب صح","برافو يا بطل!"],["ok2","صح (واحدة تانية)","شاطر! أنا فخور بيك"],["try","لما يقرب ولسه","قربت! جرّب تاني"]], CLIP_MS=6000;
+  var WORD_CLIPS=[1,2,3,4,5,6,7,8,9,10].map(function(n){ return ["n"+n,"رقم "+toAr(n),["","واحد","اثنين","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة","عشرة"][n]]; })
+    .concat(Object.keys(NAMES).map(function(p){ return ["b_"+p,NAMES[p]+" بالإنجليزي",title(p)]; }));
   var clip=$("clip"), rec=null;
   function getClip(k){ return localStorage.getItem("kids_clip_"+k); }
   function pickClip(good){ var l=(good?["ok1","ok2"]:["try"]).map(getClip).filter(Boolean); return l.length?l[Math.floor(Math.random()*l.length)]:null; }
@@ -736,8 +753,11 @@
     var p=clip.play(); if(p&&p.catch) p.catch(done);
   }
   function paintClips(){
-    var box=$("clips"); box.textContent="";
-    CLIPS.forEach(function(k){
+    paintRows($("clips"),CLIPS); paintRows($("words"),WORD_CLIPS);
+  }
+  function paintRows(box,list){
+    box.textContent="";
+    list.forEach(function(k){
       var row=document.createElement("div"), has=!!getClip(k[0]); row.className="row"; row.style.marginBottom="12px"; row.dataset.clip=k[0];
       var l=document.createElement("div"); l.style.width="100%"; l.textContent=(has?"✅ ":"")+k[1]+": مثلًا «"+k[2]+"»"; row.appendChild(l);
       function btn(t,f,soft){ var b=document.createElement("button"); b.type="button"; b.textContent=t; if(soft) b.className="soft"; b.addEventListener("click",f); row.appendChild(b); }
@@ -767,6 +787,108 @@
     },function(){ if(rec===me) rec=null; msg.textContent="اسمح بالميكروفون عشان تسجّل."; paintClips(); });
   }
 
+  // ---------- اللعب من غير مكالمة: كله على الجهاز، من غير OpenAI ----------
+  var SS=window.speechSynthesis, SILENCE="data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA";
+  var FOOD=[["🍎","تفاح"],["🍌","موز"],["🍓","فراولة"],["🥕","جزر"],["🍪","بسكوت"]];
+  var PART_ORDER=["nose","eyes","mouth","ears","hair","hand","tummy","leg","foot","face","head","arm"];
+  function num(n,f){ return {t:WORD_CLIPS[n-1][2],k:"n"+n,f:f}; }
+  function en(p){ return {t:p,l:"en-US",k:"b_"+p}; }
+  function praise(good){ return {t:good?"برافو! شاطر!":"قربت! جرّب تاني.",src:pickClip(good)}; }
+  function paintFree(){ $("freeBtn").textContent=localStorage.getItem("kids_free")==="1"?"✅ شغّال — ارجع للمكالمة":"شغّله"; }
+  $("freeBtn").addEventListener("click",function(){
+    var on=localStorage.getItem("kids_free")==="1"; brokeAt=0; if(on) localStorage.removeItem("kids_free"); else localStorage.setItem("kids_free","1");
+    if(call) end("دوس الزرار الأحمر ونبدأ 🙂","mode"); paintFree(); setBtn(false);
+  });
+  function hushFree(c){
+    c.sp=(c.sp||0)+1; clearTimeout(c.ft); clearTimeout(c.pt); clip.onended=clip.onerror=null; clip.pause();
+    if(c.free&&SS&&(SS.speaking||SS.pending)) SS.cancel();
+  }
+  function pickVoice(lang){
+    var l=SS.getVoices().filter(function(v){ return v.lang.slice(0,2).toLowerCase()===lang.slice(0,2); });
+    return l.filter(function(v){ return v.lang.replace("_","-")===lang; })[0]||l[0]||null;
+  }
+  // كلام ورا بعضه: تسجيل بابا لو موجود، وإلا صوت الجهاز
+  function talk(c,parts,then){
+    hushFree(c); var id=c.sp, i=0; setRobot("talk"); say(parts.map(function(p){ return p.t; }).join(" "));
+    (function next(){
+      if(call!==c||c.sp!==id) return;
+      var p=parts[i++], d=false; if(!p){ setRobot("listen"); if(then) then(); return; }
+      if(p.f) p.f();
+      function done(){ if(d) return; d=true; clearTimeout(c.pt); if(c.sp===id) next(); }
+      function speak(){
+        if(d||c.sp!==id) return; clip.onended=clip.onerror=null; clearTimeout(c.pt); c.pt=setTimeout(done,1500+p.t.length*170); // لو الجهاز مابينطقش نكمّل
+        if(!SS) return;
+        var u=c.u=new SpeechSynthesisUtterance(p.t), v; u.lang=p.l||"ar-EG"; if((v=pickVoice(u.lang))) u.voice=v;
+        u.rate=.85; u.pitch=1.3; u.onend=done; SS.speak(u);
+      }
+      var src=p.src||(p.k&&getClip(p.k)); if(!src){ speak(); return; }
+      c.pt=setTimeout(done,CLIP_MS+1500); clip.onended=done; clip.onerror=speak; clip.src=src;
+      var q=clip.play(); if(q&&q.catch) q.catch(speak);
+    })();
+  }
+  // سؤال: لو سكت نعيده مرتين، وبعدها نستنى
+  function ask(c,parts,n){
+    c.again=function(){ ask(c,parts,0); };
+    talk(c,parts,function(){ if((n||0)<2) c.ft=setTimeout(function(){ if(call===c&&!c.hideAt) ask(c,parts,(n||0)+1); },12000); });
+  }
+  function freeStart(c){
+    c.free=c.live=c.everLive=true; setStatus("اللعب من غير مكالمة 🎮"); dbgln("free play");
+    try{ clip.src=SILENCE; var q=clip.play(); if(q&&q.catch) q.catch(function(){}); }catch(e){} // الدوسة دي هي اللي بتسمح بالصوت بعد كده
+    heardSomeone(c); keepAwake(c);
+    c.tick=setInterval(function(){ if(call===c&&!c.hideAt) spend(c,5); },5000);
+    c.timers.push(setTimeout(function(){ if(call===c) end("لعبنا كتير! نكمّل بعدين؟ 🙂","max time"); },MAX_CALL_MS));
+    var at={}; try{ at=JSON.parse(localStorage.getItem("kids_free_at"))||{}; }catch(e){}
+    c.n=at.n>=1&&at.n<=10?at.n:1; c.p=at.p>0&&at.p<PART_ORDER.length?at.p:0; freeLesson(c);
+  }
+  function freeSave(c){ try{ localStorage.setItem("kids_free_at",JSON.stringify({n:c.n,p:c.p})); }catch(e){} }
+  function freeLesson(c){ c.again=null; if(lesson==="body") freePart(c); else freeNumber(c); }
+  // الأرقام: يعدّ قدامه ← يأكّله ← يختار الرقم
+  function countUp(n,pic){ var l=[]; for(var i=1;i<=n;i++) l.push(num(i,showBelly.bind(null,i,pic))); return l; }
+  function freeNumber(c){
+    var food=FOOD[c.n%FOOD.length]; c.item=food[0]; c.food=food[1]; endGame(c); setView("robot"); clearBelly(); c.again=function(){ freeNumber(c); };
+    talk(c,[{t:"بص على بطني!"}].concat(countUp(c.n,c.item)),function(){ c.ft=setTimeout(function(){ freeFeed(c); },900); });
+  }
+  function freeFeed(c){ startGame(c,c.item,c.n); ask(c,[{t:"أنا جعان! عايز آكل "+c.food+". عايز"},num(c.n)]); }
+  function freeFed(c,g,ok,more){
+    if(c.bye) return;
+    if(ok) talk(c,[praise(true)],function(){ freeQuiz(c); });
+    else if(more) talk(c,[{t:"ده كتير! أنا عايز بس"},num(g.want)],function(){ freeFeed(c); });
+    else ask(c,[{t:"لسه جعان! عايز"},num(g.want)]);
+  }
+  function freeQuiz(c){
+    var n=c.n, near=[n-2,n-1,n+1,n+2].filter(function(x){ return x>=1&&x<=10; }).sort(function(){ return Math.random()-.5; }).slice(0,2);
+    showBelly(n,c.item,true); picks.textContent="";
+    near.concat(n).sort(function(a,b){ return a-b; }).forEach(function(x){
+      var b=document.createElement("button"); b.type="button"; b.textContent=toAr(x); b.dataset.n=x; b.addEventListener("click",function(){ freePick(c,x); }); picks.appendChild(b);
+    });
+    picks.hidden=false; c.quizOn=true; ask(c,[{t:"دول كام؟ دوس على الرقم."}]);
+  }
+  function freePick(c,x){
+    if(call!==c||c.bye||!c.quizOn) return; touched(c); var n=c.n, ok=x===n; c.quizOn=false;
+    remember("e","لعب من غير مكالمة: سأله عن العدد "+n+"، اختار "+x+(ok?": صح":": لسه"));
+    if(ok){ picks.hidden=true; showBelly(n,c.item); c.n=n%10+1; freeSave(c); talk(c,[num(n),praise(true)],function(){ freeNumber(c); }); return; }
+    talk(c,[praise(false),{t:"نعدّ سوا!"}].concat(countUp(n,c.item)),function(){ showBelly(n,c.item,true); c.quizOn=true; ask(c,[{t:"دول كام؟"}]); });
+  }
+  // الجسم: يقول الاسم ← «شاور على» ← يراجع حاجة قديمة
+  function freePart(c){
+    var p=PART_ORDER[c.p]; showPart(c,"teach",p); c.again=function(){ freePart(c); };
+    talk(c,[en(p),{t:"يعني "+NAMES[p]+". قول معايا:"},en(p)],function(){ c.ft=setTimeout(function(){ freeFind(c,p,false); },2500); });
+  }
+  function freeFind(c,p,old){ showPart(c,"touch",p); c.wrong=0; c.old=old; ask(c,[{t:"شاور على"},en(p)]); }
+  function freeTouch(c,hit){
+    var b=c.body; if(!b||b.mode!=="touch"||c.bye||Date.now()<b.lock) return; b.lock=Date.now()+1000; touched(c);
+    var p=b.part, ok=inside(p).indexOf(hit)>=0;
+    remember("e","المطلوب يشاور على "+p+"، لمس "+(ok?p+": صح":hit+": مش هو"));
+    if(ok){
+      b.mode="done"; mark(p,true); partName.textContent="✅ "+title(p)+" · "+NAMES[p];
+      var back=!c.old&&c.p>0?PART_ORDER[Math.floor(Math.random()*c.p)]:"";
+      if(!c.old){ c.p=(c.p+1)%PART_ORDER.length; freeSave(c); }
+      talk(c,[en(p),praise(true)],function(){ if(back) freeFind(c,back,true); else freePart(c); }); return;
+    }
+    var l=[{t:"دي"},en(hit),praise(false)]; if(++c.wrong>=2) l.push({t:"بص، منوّرة أهي:",f:function(){ mark(p); }});
+    ask(c,l.concat([{t:"شاور على"},en(p)]));
+  }
+
   // ---------- وقت اللعب ----------
   function today(){ var d=new Date(), k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(), u=null; try{ u=JSON.parse(localStorage.getItem("kids_day")); }catch(e){} return u&&u.d===k?u:{d:k,s:0,x:0}; }
   function saveDay(u){ localStorage.setItem("kids_day",JSON.stringify(u)); }
@@ -775,6 +897,7 @@
   function spend(c,sec){
     var u=today(); u.s+=sec; saveDay(u); if(c.report) c.report.secs+=sec;
     if(timeLeft()>0||c.bye) return; c.bye=true;
+    if(c.free){ talk(c,[{t:"خلصنا لعب النهارده! نكمّل بكرة."}],function(){ end("خلصنا لعب النهارده! نكمّل بكرة 💙","day limit"); }); return; }
     nudge(c,"[الشاشة] وقت اللعب اللي بابا حدده النهارده خلص. ودّعه بجملة واحدة حنينة وقوله «يلا نكمّل بكرة»، وماتسألوش حاجة.");
     setTimeout(function(){ c.ending=true; },300);
     c.timers.push(setTimeout(function(){ if(call===c) end("خلصنا لعب النهارده! نكمّل بكرة 💙","day limit"); },25000));
@@ -821,7 +944,7 @@
     pinInput.inputMode=forgot?"text":"numeric"; pinInput.focus();
   }
   function openDad(){
-    pinOv.hidden=true; pinInput.blur(); dadPage.hidden=false; $("dadSent").textContent=""; $("limitSel").value=String(limitMin()); paintUsed(); paintReps(); paintClips(); $("clipMsg").textContent=""; writeReports();
+    pinOv.hidden=true; pinInput.blur(); dadPage.hidden=false; $("dadSent").textContent=""; $("limitSel").value=String(limitMin()); paintUsed(); paintReps(); paintClips(); paintFree(); $("clipMsg").textContent=""; writeReports();
     $("stops").textContent=notes().reverse().map(function(n){ return new Date(n.at).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"})+" · "+n.t; }).join("\n")||"مفيش وقفات.";
   }
   function paintUsed(){ var u=today(); $("usedMsg").textContent="لعب النهارده: "+Math.round(u.s/60)+" دقيقة"+(u.x?" (زوّدت "+u.x+")":""); $("moreTime").hidden=!limitMin(); }
@@ -839,13 +962,14 @@
   function dadDone(c){ if(call!==c||!c.dad) return; setDad(c,false); nudge(c,"[بابا] خلص كلامه، واللي بيتكلم دلوقتي هو الطفل. نفّذ اللي بابا طلبه معاه على طول."); }
   $("dadTalk").addEventListener("click",function(){
     if(rec){ $("clipMsg").textContent="وقّف التسجيل الأول."; return; }
+    if(call?call.free:freeOn()){ $("dadSent").textContent="بندق مابيسمعش في اللعب من غير مكالمة."; return; }
     clip.pause(); dadPage.hidden=true; if(!call) start(); var c=call; if(!c) return;
     setDad(c,true); touched(c); nudge(c,DAD_ON);
   });
   dadBar.addEventListener("click",function(){ if(call) dadDone(call); });
   $("dadSend").addEventListener("click",function(){
     var t=$("dadText").value.trim(), c=call; if(!t) return; $("dadText").value="";
-    if(c&&c.live){ remember("p",t); setDue(c,null); touched(c); nudge(c,"[بابا] كتب: "+t); $("dadSent").textContent="✅ وصل لبندق"; }
+    if(c&&c.live&&!c.free){ remember("p",t); setDue(c,null); touched(c); nudge(c,"[بابا] كتب: "+t); $("dadSent").textContent="✅ وصل لبندق"; }
     else { localStorage.setItem("kids_order",t); $("dadSent").textContent="✅ بندق هينفّذه أول ما المكالمة تفتح"; }
   });
   $("limitSel").addEventListener("change",function(){ localStorage.setItem("kids_limit",this.value); paintUsed(); });
@@ -952,14 +1076,14 @@
 
   function end(msg,why){
     var c=call; if(!c) return;
-    keepSaid(c); flushTurns(c,true); call=null; setDue(c,null); clip.onended=clip.onerror=null; clip.pause();
+    keepSaid(c); flushTurns(c,true); call=null; setDue(c,null); hushFree(c);
     c.timers.forEach(clearTimeout); clearTimeout(c.silent); clearInterval(c.tick); clearTimeout(c.dadT); dadBar.hidden=true;
     endGame(c); mark(null); partName.textContent=""; closeLine(c);
     if(c.mic) c.mic.getTracks().forEach(function(t){ t.onended=null; t.stop(); }); // الميكروفون يقفل فعلاً
     if(c.lock) c.lock.release().catch(function(){});
     setRobot("idle"); setBtn(false); clearBelly(); paintLesson();
     if(msg) say(msg);
-    setStatus(""); dbgln("off: "+(why||"")); note("المكالمة قفلت: "+(WHY[why]||why||"?"));
+    setStatus(""); dbgln("off: "+(why||"")); note((c.free?"اللعب وقف: ":"المكالمة قفلت: ")+(WHY[why]||why||"?"));
     if(c.report) putRep(c.report); foldMem(); writeReports();
   }
 
@@ -989,13 +1113,13 @@
     var c=call; if(!c) return;
     function mute(m){ if(c.mic) c.mic.getTracks().forEach(function(t){ t.enabled=!m; }); }
     if(document.hidden){
-      if(!c.mic) return; // لسه بيسأل عن إذن الميكروفون
+      if(c.free) hushFree(c); else if(!c.mic) return; // لسه بيسأل عن إذن الميكروفون
       c.hideAt=Date.now(); mute(true);
       c.hide=setTimeout(function(){ if(call===c) end("رجعت! دوس الزرار ونكمّل 🙂","hidden"); },HIDDEN_MS);
     } else if(c.hideAt){
       clearTimeout(c.hide); var away=Date.now()-c.hideAt; c.hideAt=0;
       if(away>HIDDEN_MS){ end("رجعت! دوس الزرار ونكمّل 🙂","hidden"); return; }
-      mute(false); keepAwake(c);
+      mute(false); keepAwake(c); if(c.free&&c.again) c.again();
       if(c.paused){ c.paused=false; connect(c); }
     }
   });
@@ -1007,7 +1131,7 @@
     window.history.replaceState(null,"",location.pathname);
   }
 
-  setRobot("idle"); paintLesson(); dbgln("ready live v12");
+  setRobot("idle"); paintLesson(); setBtn(false); dbgln("ready live v13");
 })();
 </script>
 </body>
