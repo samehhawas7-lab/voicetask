@@ -10,7 +10,7 @@
 <title>بندق 🤖 صاحب محمد</title>
 <style>
   :root{
-    --body:#37c9b4; --body-d:#23a894; --head:#51d6bf;
+    --body:#3a9ef0; --body-d:#2479d6; --head:#5cb4ff;
     --arm:#ff9a3d; --arm-d:#f5892a; --leg:#9b6cff; --leg-d:#8456f0;
     --hand:#ffd24d; --foot:#ffd24d;
     --screen:#0e2230; --num:#8ff0c9;
@@ -397,7 +397,7 @@
 
   document.addEventListener("pointerdown",function once(){ try{player.play().then(function(){player.pause();player.currentTime=0;}).catch(function(){});}catch(e){} document.removeEventListener("pointerdown",once);},{once:true});
 
-  dbgln("ready v13 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
+  dbgln("ready v14 MR:"+(!!window.MediaRecorder)+" gUM:"+(!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))+" https:"+(location.protocol==="https:"));
 })();
 </script>
 </body>

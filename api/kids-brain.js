@@ -71,10 +71,14 @@ function readBody(req){
 }
 
 function dataUrlToBuffer(s){
-  var m=/^data:([^;,]+)?(;base64)?,(.*)$/s.exec(String(s||""));
-  if(!m) return null;
-  var mime=m[1]||"audio/webm", b64=!!m[2], data=m[3];
-  var buf=b64?Buffer.from(data,"base64"):Buffer.from(decodeURIComponent(data),"utf8");
+  s=String(s||"");
+  var comma=s.indexOf(",");
+  if(!/^data:/i.test(s) || comma<0) return null;
+  var header=s.slice(5,comma);               // كل اللي بعد data: وقبل الفاصلة (ممكن يكون فيه ;codecs=opus)
+  var data=s.slice(comma+1);
+  var isB64=/;base64/i.test(header);
+  var mime=(header.split(";")[0]||"").trim() || "audio/webm";  // نسيب الـcodecs بره
+  var buf=isB64?Buffer.from(data,"base64"):Buffer.from(decodeURIComponent(data),"utf8");
   return {buf:buf, mime:mime};
 }
 function extFor(mime){
@@ -175,7 +179,7 @@ module.exports = async function(req,res){
         headers:{Authorization:"Bearer "+KEY,"Content-Type":"application/json"},
         body:JSON.stringify({model:"gpt-4o-mini-tts", voice:"coral", input:reply.slice(0,400),
           response_format:"mp3",
-          instructions:"اتكلّم بالعربي المصري زيّ طفل صغير فرحان صاحب لمحمد: صوت رفيع وطفولي وعالي شويّة، بنبرة لعب وحنان وحماس، وكلمات واضحة وبطيئة شويّة."})
+          instructions:"اتكلّم بصوت طفل صغير حقيقي وطبيعي جداً وإنساني مش آلي خالص: دافئ وفرحان وحنون زيّ صاحب لمحمد، صوت طفولي رفيع شويّة، بإيقاع كلام طبيعي فيه حماس ولعب، بالعربي المصري، وكلمات واضحة وبطيئة شويّة."})
       });
       if(!tr.ok){ terr="tts1 "+tr.status; // fallback لو الموديل الجديد مش متاح
         tr=await fetch("https://api.openai.com/v1/audio/speech",{
