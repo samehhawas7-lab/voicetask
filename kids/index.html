@@ -895,7 +895,13 @@
   function chatTurn(c,w,t){
     hushFree(c); var id=c.sp; c.again=function(){ listen(c); }; setRobot("think"); setStatus("بفكّر... 🤔");
     c.log=c.log||[]; if(!c.log.length&&c.mem===undefined) c.mem=memoryText();
-    if(t) c.log.push({w:w,t:t}); if(w==="m"||w==="p") remember(w,t);
+    var q=c.log[c.log.length-1]; if(t) c.log.push({w:w,t:t});
+    // «دول كام؟»: الصفحة هي اللي بتقارن، مش بندق
+    if(w==="m"&&q&&q.label==="question"){
+      var said=lastNumber(t); if(said===null) c.log.push({w:"e",t:"لسه ماقالش عدد. رد على كلامه، واسأله تاني دول كام بنفس الصورة والعدد و question، من غير ما تقول العدد."});
+      else { c.log.push({w:"e",t:said===q.n?"إجابته صح: "+WORD_CLIPS[q.n-1][2]+".":"إجابته مش صح. قال "+WORD_CLIPS[said-1][2]+"، والصح "+WORD_CLIPS[q.n-1][2]+"."}); remember("e","سأله عن العدد "+q.n+"، قال "+said+(said===q.n?": صح":": لسه")); }
+    }
+    if(w==="m"||w==="p") remember(w,t);
     var order=localStorage.getItem("kids_order"); if(order){ localStorage.removeItem("kids_order"); c.log.push({w:"p",t:order}); remember("p",order); }
     var ab=window.AbortController?new AbortController():null, tm=setTimeout(function(){ if(ab) ab.abort(); },15000);
     fetch("/api/kids-chat",{method:"POST",signal:ab?ab.signal:undefined,headers:{"Content-Type":"application/json","x-kids-code":encodeURIComponent(getCode())},body:JSON.stringify({memory:c.mem,turns:c.log.slice(-24)})})
