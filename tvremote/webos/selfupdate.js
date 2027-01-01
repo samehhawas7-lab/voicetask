@@ -55,6 +55,7 @@ const FILES = [
   "tvremote/webos/selfupdate.js",
   "tvremote/webos/cloud-bridge.js",
   "tvremote/webos/termux-run.js",
+  "tvremote/webos/tv-install.js",
   "tvremote/webos/package.json",
   "tvremote/windows/run.cmd",
   "tvremote/windows/install.ps1",
