@@ -163,7 +163,7 @@ module.exports = async function(req,res){
     var num=null;
     var mnum=/\[\s*عدد\s*:\s*([0-9]{1,2})\s*\]/.exec(reply);
     if(mnum){ var nn=parseInt(mnum[1],10); if(nn>=0&&nn<=10) num=nn; }
-    reply = reply.replace(/\[\s*عدد\s*:\s*[0-9]{1,2}\s*\]/g,"").replace(/\s{2,}/g," ").trim();
+    reply = reply.replace(/\[\s*عدد\s*:\s*[0-9]{1,2}\s*\]/g,"").replace(/[*_`#>]+/g,"").replace(/\s{2,}/g," ").trim();
 
     // ٣) نطق: تحويل الرد لصوت
     var audioUrl=null;
