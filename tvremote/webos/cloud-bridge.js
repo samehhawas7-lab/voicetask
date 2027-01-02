@@ -149,6 +149,15 @@ function createBridge(opts) {
     })().finally(() => { connecting = null; });
     return connecting;
   }
+  // عنوان بطاقة التلفزيون: نحتاجه لإيقاظه وهو مطفأ، ولا يُعرف إلا وهو شغّال
+  async function learnMacs() {
+    if (!opts.onMacs) return;
+    try {
+      const n = await ask("ssap://com.webos.service.connectionmanager/getinfo", null, 5000);
+      const pick = (o) => (o && typeof o.macAddress === "string") ? o.macAddress : "";
+      opts.onMacs([pick(n.wifiInfo), pick(n.wifi), pick(n.wiredInfo), pick(n.wired)]);
+    } catch (e) { log("cloud bridge: TV did not give its MAC: " + e.message); }
+  }
   // fresh: إقرانٌ جديد بالبطاقة الكاملة يظهر طلبُه على الشاشة، والمفتاح القديم يبقى حتى يُوافَق
   function open(url, fresh, plain) {
     const key = fresh ? "" : saved.clientKey;
@@ -174,6 +183,7 @@ function createBridge(opts) {
             if (got && (got !== saved.clientKey || !key)) { saved.clientKey = got; if (!key) saved.card = CARD; opts.store.set(saved); }
             ws = s; ready = true; pointer = null; pointerOk = null;
             log("cloud bridge: TV connected at " + url);
+            learnMacs();
             return resolve();
           }
           if (m.type === "error") { clearTimeout(t); try { s.close(); } catch {}
@@ -365,7 +375,7 @@ function createBridge(opts) {
   }
 
   async function buildState() {
-    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined, inst: inst || undefined };
+    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined, inst: inst || undefined, wake: opts.canWake ? opts.canWake() : undefined };
     if (ready) {
       try { const f = await ask("ssap://com.webos.applicationManager/getForegroundAppInfo", null, 3000); st.app = f.appId || ""; } catch {}
       try { const v = await ask("ssap://audio/getVolume", null, 3000); st.vol = v.volume != null ? v.volume : (v.volumeStatus && v.volumeStatus.volume); st.mu = !!(v.muted || v.mute); } catch {}
