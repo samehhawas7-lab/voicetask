@@ -136,7 +136,12 @@ function wake(mac, opts = {}) {
   return (ip ? pinNeighbour(ip, macs[0]) : Promise.resolve(false)).then((pinned) =>
     new Promise((resolve, reject) => {
       const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
-      const targets = broadcasts().concat(ip ? [ip] : []);
+      let nets = ["255.255.255.255"];
+      try { nets = broadcasts(); } catch {}
+      // أندرويد قد يُخفي بطاقات الشبكة عن البرامج، فنستنتج بثّ الشبكة من عنوان التلفزيون
+      const near = ip.replace(/\.\d+$/, ".255");
+      if (ip && near !== ip && !nets.includes(near)) nets.push(near);
+      const targets = nets.concat(ip ? [ip] : []);
       let sent = 0, done = false;
 
       const finish = () => {

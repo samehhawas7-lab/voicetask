@@ -114,7 +114,7 @@ function createBridge(opts) {
   let timer = null, running = false, stopped = true, polled = false;
   let ws = null, ready = false, connecting = null, pending = new Map(), seq = 0;
   let pointer = null, pointerOk = null, pointerWhy = "";
-  let done = [], lastSt = "", lastStAt = 0, fail = null, shot = null, shotBusy = false;
+  let done = [], lastSt = "", lastStAt = 0, fail = null, waking = false, shot = null, shotBusy = false;
   const status = { linked: false, lastPoll: 0, lastError: "", tv: false, prompt: false };
   const seen = new Map();
 
@@ -375,7 +375,7 @@ function createBridge(opts) {
   }
 
   async function buildState() {
-    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined, inst: inst || undefined, wake: opts.canWake ? opts.canWake() : undefined };
+    const st = { v: 2, on: ready, ptr: pointerOk, full: saved.card === CARD, prompt: status.prompt || undefined, pairing: status.pairing || undefined, pairWhy: pairWhy || undefined, inst: inst || undefined, wake: opts.canWake ? opts.canWake() : undefined, waking: waking || undefined };
     if (ready) {
       try { const f = await ask("ssap://com.webos.applicationManager/getForegroundAppInfo", null, 3000); st.app = f.appId || ""; } catch {}
       try { const v = await ask("ssap://audio/getVolume", null, 3000); st.vol = v.volume != null ? v.volume : (v.volumeStatus && v.volumeStatus.volume); st.mu = !!(v.muted || v.mute); } catch {}
@@ -400,6 +400,7 @@ function createBridge(opts) {
     try {
       // نحاول الاتصال بالتلفزيون بهدوء؛ إن كان مطفأً تبقى أوامر التشغيل ممكنة عبر الإيقاظ
       if (!ready && !connecting) connect().catch((e) => { status.lastError = e.message; });
+      const sentFail = fail;
       const st = await buildState();
       const sts = JSON.stringify(st);
       const body = { op: "bridge", k: saved.token, done: done.splice(0) };
@@ -415,11 +416,21 @@ function createBridge(opts) {
       }
       if (!j.now) throw new Error("السحابة ردّت " + j.__status);
       status.lastError = "";
-      fail = null;
+      if (fail === sentFail) fail = null;
       for (const cmd of j.cmds || []) {
         if (seen.has(cmd.id) || j.now - cmd.t > 10000) continue;   // الأقدم من 10 ثوانٍ يُتجاهل
         seen.set(cmd.id, Date.now());
         if ((cmd.c === "pair" || cmd.c === "restart" || cmd.c === "install") && !polled) { done.push(cmd.id); continue; }   // بقيّةٌ من قبل إعادة التشغيل: لا يُعاد تنفيذها
+        // الإيقاظ قد يطول دقائق: يجري وحده، وإلا سكت الجسر ولم تُعرف حالُ التلفزيون
+        if (cmd.c === "power" && cmd.a && cmd.a.on) {
+          if (!waking) {
+            waking = true;
+            run(cmd).then(() => log("cloud bridge: power ok"),
+              (e) => { fail = [cmd.id, e.message]; log("cloud bridge: power failed: " + e.message); })
+              .then(() => { waking = false; });
+          }
+          done.push(cmd.id); continue;
+        }
         try { await run(cmd); log("cloud bridge: " + cmd.c + " ok"); }
         catch (e) { fail = [cmd.id, e.message]; log("cloud bridge: " + cmd.c + " failed: " + e.message); }
         done.push(cmd.id);
