@@ -92,6 +92,18 @@ async function rememberMac() {
   }
 }
 
+/** يحفظ ما ذكره التلفزيون نفسه من بطاقاته، ويردّ عدد الصالح منها */
+function addMacs(list) {
+  const good = (list || []).map((m) => String(m || "").toLowerCase())
+    .filter((m) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) && !/^(00:){5}00$/.test(m))
+    .filter((m, i, a) => a.indexOf(m) === i);
+  const before = tvMacs.join(",");
+  for (const m of good) if (!tvMacs.includes(m)) tvMacs.push(m);
+  tvMac = tvMacs[0] || tvMac;
+  if (tvMacs.join(",") !== before) { saveConfig(); log("TV reported its MAC(s): " + tvMacs.join(", ")); }
+  return good.length;
+}
+
 /** يتحقّق من العنوان المعروف، وإن سقط بحث عن التلفزيون في الشبكة */
 function ensureTv() {
   if (seeking) return seeking;
@@ -727,18 +739,7 @@ const server = http.createServer((req, res) => {
         const b = JSON.parse(body || "{}");
         list = Array.isArray(b.macs) ? b.macs : (b.mac ? [b.mac] : []);
       } catch {}
-      const good = list.map((m) => String(m || "").toLowerCase())
-        .filter((m) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) && !/^(00:){5}00$/.test(m))
-        .filter((m, i, a) => a.indexOf(m) === i);
-      if (!good.length) return json(400, { ok: false, why: "عنوان بطاقة غير صالح" });
-
-      const before = tvMacs.join(",");
-      for (const m of good) if (!tvMacs.includes(m)) tvMacs.push(m);
-      tvMac = tvMacs[0];
-      if (tvMacs.join(",") !== before) {
-        saveConfig();
-        log("TV reported its MAC(s): " + tvMacs.join(", "));
-      }
+      if (!addMacs(list)) return json(400, { ok: false, why: "عنوان بطاقة غير صالح" });
       json(200, { ok: true, mac: tvMac, macs: tvMacs });
     });
   }
@@ -1769,6 +1770,8 @@ const bridge = createBridge({
   site: process.env.CLOUD_SITE || CFG.cloudSite,
   tvIp: () => tvIp, tvPort: TV_PORT, tvUrl: process.env.TV_URL || "",
   ensureTv, powerOn, log,
+  // أندرويد يمنع قراءة جدول ARP، فالتلفزيون نفسه هو من يخبرنا ببطاقته
+  onMacs: addMacs, canWake: () => tvMacs.length > 0,
   // التحديث عن بُعد: يخرج فيجلب الحارس آخر نسخة ويعيد التشغيل
   install: process.env.KMC_CHILD ? () => require("./tv-install").install() : null,
   restart: process.env.KMC_CHILD ? () => setTimeout(() => process.exit(0), 5000) : null,
